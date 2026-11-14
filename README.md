@@ -1,0 +1,118 @@
+# Zela
+
+Sistema web em que **moradores registram problemas do bairro** (buraco, poste apagado, lixo acumulado, vazamento) e a **prefeitura acompanha, atende e responde**. Cada ocorrência tem um status que só avança, um prazo por categoria e um histórico de quem mudou o quê.
+
+> Projeto final — Linguagens e Tecnologias para Desenvolvimento WEB (UniCatólica Quixadá).
+> Stack: Node.js + Express + SQLite (better-sqlite3) + bcrypt + JWT + front end em HTML/CSS/JS puro.
+
+## 1. Atores e principais casos de uso
+
+| Ator | Casos de uso |
+|---|---|
+| **Morador** | criar conta, entrar, registrar ocorrência, ver *suas* ocorrências, editar ou remover a sua enquanto estiver aberta, ver o histórico |
+| **Agente da prefeitura** | entrar, ver *todas* as ocorrências, mudar o status com comentário, ver relatórios por bairro e tempo médio de resolução |
+
+## 2. Como instalar e rodar
+
+Requer **Node.js 20+**.
+
+```bash
+npm install
+cp .env.example .env      # depois edite o .env e preencha o JWT_SECRET
+npm run seed              # cria o banco e os dados de demonstração
+npm start                 # http://localhost:3000
+```
+
+Outros comandos: `npm run dev` (reinicia ao salvar) e `npm test` (testes automatizados).
+
+Para gerar um `JWT_SECRET`: `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`
+
+## 3. Variáveis de ambiente (`.env`)
+
+| Variável | Obrigatória | Descrição |
+|---|---|---|
+| `JWT_SECRET` | sim | segredo usado para assinar os tokens (longo e único; nunca vai para o Git) |
+| `PORT` | não | porta do servidor (padrão `3000`) |
+| `DB_FILE` | não | caminho do arquivo SQLite (padrão `dados/zela.db`) |
+
+## 4. Usuários de teste (criados pelo `npm run seed`)
+
+Todos os dados são fictícios. O seed **apaga e recria** o banco.
+
+| Papel | E-mail | Senha |
+|---|---|---|
+| Agente | `agente@prefeitura.test` | `Senha123` |
+| Morador | `maria@bairro.test` | `Senha123` |
+| Morador | `joao@bairro.test` | `Senha123` |
+
+## 5. Rotas da API
+
+`🔒` = exige `Authorization: Bearer <token>` (sem token → 401). Papel errado → 403.
+**Situação:** ✅ implementada · 🚧 a implementar (hoje responde 501).
+
+| Método | Rota | Papel | Respostas | Situação |
+|---|---|---|---|---|
+| POST | `/auth/cadastro` | público | 201, 400, 409 | ✅ |
+| POST | `/auth/login` | público | 200, 400, 401 | ✅ |
+| GET | `/categorias` 🔒 | qualquer | 200 | ✅ |
+| POST / PUT / DELETE | `/categorias[/:id]` 🔒 | agente | 201/200/204, 400, 403, 404, 409 | 🚧 |
+| GET | `/ocorrencias?status=&bairro=` 🔒 | morador (só as suas) / agente (todas) | 200, 400 | ✅ |
+| POST | `/ocorrencias` 🔒 | morador | 201, 400, **409** (duplicada) | 🚧 |
+| GET | `/ocorrencias/:id` 🔒 | dono / agente | 200, 403, 404 | 🚧 |
+| GET | `/ocorrencias/:id/historico` 🔒 | dono / agente | 200, 403, 404 | 🚧 |
+| PUT | `/ocorrencias/:id` 🔒 | morador (autor) | 200, 400, 403, 404, **409** (não está aberta) | 🚧 |
+| PATCH | `/ocorrencias/:id/status` 🔒 | agente | 200, 400, 403, 404, **409** (transição inválida) | 🚧 |
+| DELETE | `/ocorrencias/:id` 🔒 | morador (autor) | 204, 403, 404, **409** | 🚧 |
+| GET | `/relatorios/por-bairro` 🔒 | agente | 200, 403 | 🚧 |
+| GET | `/relatorios/tempo-medio` 🔒 | agente | 200, 403 | 🚧 |
+
+Exemplo de corpo do `POST /ocorrencias`:
+
+```json
+{ "categoriaId": 1, "titulo": "Buraco grande na rua", "descricao": "Buraco com mais de um metro.",
+  "bairro": "Centro", "endereco": "Rua das Flores, 120" }
+```
+
+O `autorId` **não** é enviado: vem do token verificado.
+
+## 6. Regras de negócio
+
+Verificadas no servidor. As marcadas com 🚧 ainda precisam ser implementadas.
+
+1. ✅ **Autocadastro sempre cria `morador`:** o papel nunca é lido do corpo da requisição.
+2. ✅ **Escopo por papel:** o morador só enxerga as próprias ocorrências; o filtro vem do token.
+3. 🚧 **Sem duplicata ativa:** o mesmo morador não mantém duas ocorrências ativas (`aberta` ou `em_analise`) da mesma categoria no mesmo endereço (409). O banco já tem o índice único parcial; resolvida ou rejeitada liberam o endereço.
+4. 🚧 **Status só avança:** `aberta → em_analise → resolvida | rejeitada`. Resolvida e rejeitada são finais (409).
+5. 🚧 **Justificativa obrigatória:** rejeitar e resolver exigem comentário (400).
+6. 🚧 **Só o autor edita ou remove, e só enquanto estiver aberta** (403 / 409).
+7. 🚧 **Histórico atômico:** mudar status grava em `atualizacoes` e preenche `resolvido_em` na mesma transação.
+
+## 7. Arquitetura e segurança
+
+```
+rotas/        HTTP fino (sem SQL, sem regra)
+servicos/     regras de negócio (lançam ErroApp com status HTTP)
+dados/        SQL parametrizado + schema.sql
+middlewares/  autenticar (401), exigirPapel (403), tratarErros, seguranca
+publico/      front end (api.js, ui.js, app.js; quatro estados de tela)
+testes/       testes de integração (node:test)
+```
+
+- Senhas com **bcrypt**; login com mensagem única e tempo constante (não revela se o e-mail existe).
+- **JWT** HS256 com `expiresIn: 1h`, payload mínimo (`sub`, `papel`), segredo em variável de ambiente.
+- Todo SQL é **parametrizado**; fragmentos dinâmicos são fixos no código.
+- Erros centralizados; `500` não vaza detalhes. Cabeçalhos de segurança + CSP.
+- O front monta o DOM com `textContent` (sem `innerHTML` com dados da API).
+- `.env` e o banco não vão para o Git.
+
+## 8. Modelo de dados
+
+Veja [`dados/schema.sql`](dados/schema.sql): `usuarios`, `categorias`, `ocorrencias` e `atualizacoes` (PK/FK em tudo, `NOT NULL`, `CHECK`s e `UNIQUE`). O **JOIN** está na listagem de ocorrências (ocorrência + autor + categoria). A **agregação** (por bairro e tempo médio de resolução) está pendente nos relatórios.
+
+## 9. Quem fez o quê
+
+> Atualizar a cada entrega, conforme o histórico real do Git.
+
+| Pessoa | Áreas |
+|---|---|
+| **Arisio Soares Andrade Filho** | Estrutura inicial do projeto e organização em camadas (`rotas`, `servicos`, `dados`, `middlewares`, `publico`); modelo de dados (`schema.sql`) e dados de demonstração (`seed.js`); autenticação com bcrypt e JWT, controle de papéis (401/403) e tratamento centralizado de erros; listagem de ocorrências (JOIN) e categorias; base do front end (login, cadastro, lista com os quatro estados de tela); testes de integração iniciais; README e checklist do projeto |

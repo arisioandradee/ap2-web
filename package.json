@@ -1,0 +1,22 @@
+﻿{
+  "name": "zela",
+  "version": "1.0.0",
+  "description": "Zela: ocorrencias de bairro entre moradores e prefeitura (projeto final - Web)",
+  "main": "app.js",
+  "scripts": {
+    "start": "node app.js",
+    "dev": "node --watch app.js",
+    "seed": "node seed.js",
+    "test": "node --test \"testes/**/*.test.js\""
+  },
+  "type": "commonjs",
+  "dependencies": {
+    "bcrypt": "^6.0.0",
+    "better-sqlite3": "^13.2.0",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "jsonwebtoken": "^9.0.3"
+  },
+  "private": true
+}
+

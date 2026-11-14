@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Zela — Ocorrências do bairro</title>
+  <link rel="stylesheet" href="css/estilo.css">
+</head>
+<body>
+  <header class="topo">
+    <h1>Zela</h1>
+    <div id="usuario-barra" hidden>
+      <span id="usuario-nome"></span>
+      <button id="btn-sair" class="secundario">Sair</button>
+    </div>
+  </header>
+
+  <main>
+    <p id="aviso-global" class="aviso" role="alert" hidden></p>
+
+    <!-- LOGIN / CADASTRO -->
+    <section id="tela-auth" hidden>
+      <div class="cartao estreito">
+        <div class="abas">
+          <button id="aba-login" class="aba ativa" type="button">Entrar</button>
+          <button id="aba-cadastro" class="aba" type="button">Criar conta</button>
+        </div>
+        <form id="form-login">
+          <label>E-mail <input name="email" type="email" required autocomplete="username"></label>
+          <label>Senha <input name="senha" type="password" required autocomplete="current-password"></label>
+          <button type="submit">Entrar</button>
+        </form>
+        <form id="form-cadastro" hidden>
+          <label>Nome <input name="nome" required minlength="2" maxlength="100"></label>
+          <label>E-mail <input name="email" type="email" required autocomplete="username"></label>
+          <label>Senha (8+ caracteres, com letra e número)
+            <input name="senha" type="password" required minlength="8" autocomplete="new-password"></label>
+          <button type="submit">Criar conta</button>
+        </form>
+        <p id="erro-auth" class="erro" role="alert" hidden></p>
+      </div>
+    </section>
+
+    <!-- APLICACAO LOGADA -->
+    <section id="tela-app" hidden>
+      <div class="cartao">
+        <h2 id="titulo-ocorrencias">Ocorrências</h2>
+        <div id="lista-ocorrencias" class="lista"></div>
+      </div>
+
+      <!-- TODO (morador): formulario "Nova ocorrencia" (POST /ocorrencias). -->
+      <!-- TODO (agente): mudar status com comentario e relatorios (por bairro, tempo medio). -->
+    </section>
+  </main>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
