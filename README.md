@@ -48,7 +48,7 @@ Todos os dados são fictícios. O seed **apaga e recria** o banco.
 ## 5. Rotas da API
 
 `🔒` = exige `Authorization: Bearer <token>` (sem token → 401). Papel errado → 403.
-**Situação:** todas as rotas do back end estão ✅ implementadas e testadas (`npm test`).
+**Situação:** todas as rotas do back end estão ✅ implementadas e testadas (`npm test`). Exemplos prontos de `curl`, com o status esperado de cada um: [`docs/exemplos-curl.md`](docs/exemplos-curl.md).
 
 | Método | Rota | Papel | Respostas | Situação |
 |---|---|---|---|---|
