@@ -48,7 +48,30 @@ function existeAtivaDuplicada(autorId, categoriaId, endereco) {
     .get(autorId, categoriaId, endereco);
 }
 
-// TODO: atualizar, atualizarStatus (com registro em "atualizacoes"
-// dentro de uma transacao), remover, historico, relatorios (agregacao).
+// Muda o status e grava o historico na MESMA transacao: ou tudo, ou nada.
+// O "AND status = ?" garante que ninguem alterou a ocorrencia entre a checagem do
+// servico e a gravacao; se alterou, nada e gravado e a funcao devolve false.
+// "finalizada" (resolvida/rejeitada) preenche resolvido_em.
+const mudarStatusComHistorico = db.transaction(
+  ({ id, agenteId, statusAnterior, statusNovo, comentario, finalizada }) => {
+    const r = db
+      .prepare(
+        `UPDATE ocorrencias
+            SET status = ?,
+                resolvido_em = CASE WHEN ? = 1 THEN CURRENT_TIMESTAMP ELSE resolvido_em END
+          WHERE id = ? AND status = ?`
+      )
+      .run(statusNovo, finalizada ? 1 : 0, id, statusAnterior);
+    if (r.changes === 0) return false;
 
-module.exports = { buscarPorId, listar, inserir, existeAtivaDuplicada };
+    db.prepare(
+      `INSERT INTO atualizacoes (ocorrencia_id, agente_id, status_anterior, status_novo, comentario)
+       VALUES (?, ?, ?, ?, ?)`
+    ).run(id, agenteId, statusAnterior, statusNovo, comentario);
+    return true;
+  }
+);
+
+// TODO: atualizar, remover, historico, relatorios (agregacao).
+
+module.exports = { buscarPorId, listar, inserir, existeAtivaDuplicada, mudarStatusComHistorico };

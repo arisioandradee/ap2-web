@@ -61,7 +61,7 @@ Todos os dados são fictícios. O seed **apaga e recria** o banco.
 | GET | `/ocorrencias/:id` 🔒 | dono / agente | 200, 403, 404 | 🚧 |
 | GET | `/ocorrencias/:id/historico` 🔒 | dono / agente | 200, 403, 404 | 🚧 |
 | PUT | `/ocorrencias/:id` 🔒 | morador (autor) | 200, 400, 403, 404, **409** (não está aberta) | 🚧 |
-| PATCH | `/ocorrencias/:id/status` 🔒 | agente | 200, 400, 403, 404, **409** (transição inválida) | 🚧 |
+| PATCH | `/ocorrencias/:id/status` 🔒 | agente | 200, 400, 403, 404, **409** (transição inválida) | ✅ |
 | DELETE | `/ocorrencias/:id` 🔒 | morador (autor) | 204, 403, 404, **409** | 🚧 |
 | GET | `/relatorios/por-bairro` 🔒 | agente | 200, 403 | 🚧 |
 | GET | `/relatorios/tempo-medio` 🔒 | agente | 200, 403 | 🚧 |
@@ -82,10 +82,10 @@ Verificadas no servidor. As marcadas com 🚧 ainda precisam ser implementadas.
 1. ✅ **Autocadastro sempre cria `morador`:** o papel nunca é lido do corpo da requisição.
 2. ✅ **Escopo por papel:** o morador só enxerga as próprias ocorrências; o filtro vem do token.
 3. ✅ **Sem duplicata ativa:** o mesmo morador não mantém duas ocorrências ativas (`aberta` ou `em_analise`) da mesma categoria no mesmo endereço (409). O endereço é normalizado antes da comparação, o serviço checa e o índice único parcial do banco é a última barreira; resolvida ou rejeitada liberam o endereço.
-4. 🚧 **Status só avança:** `aberta → em_analise → resolvida | rejeitada`. Resolvida e rejeitada são finais (409).
-5. 🚧 **Justificativa obrigatória:** rejeitar e resolver exigem comentário (400).
+4. ✅ **Status só avança:** `aberta → em_analise → resolvida | rejeitada`, e também `aberta → rejeitada` (triagem: fora da competência da prefeitura). Resolvida e rejeitada são finais; qualquer outra transição devolve 409.
+5. ✅ **Justificativa obrigatória:** rejeitar e resolver exigem comentário de pelo menos 5 caracteres (400); para `em_analise` o comentário é opcional.
 6. 🚧 **Só o autor edita ou remove, e só enquanto estiver aberta** (403 / 409).
-7. 🚧 **Histórico atômico:** mudar status grava em `atualizacoes` e preenche `resolvido_em` na mesma transação.
+7. ✅ **Histórico atômico:** mudar status grava em `atualizacoes` (quem, de, para, comentário) e preenche `resolvido_em` na mesma transação. O `UPDATE ... WHERE status = ?` impede que duas mudanças simultâneas passem; se a ocorrência mudou no meio do caminho, nada é gravado (409).
 
 ## 7. Arquitetura e segurança
 

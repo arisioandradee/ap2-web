@@ -8,6 +8,8 @@ const assert = require('node:assert');
 const jwt = require('jsonwebtoken');
 const app = require('../app');
 const popular = require('../seed');
+const db = require('../dados/conexao'); // mesmo banco em memoria usado pelo app
+const ocorrenciasDados = require('../dados/ocorrenciasDados');
 
 let servidor;
 let base;
@@ -174,11 +176,77 @@ test('REGRA: ocorrencia resolvida libera o endereco para uma nova (indice parcia
   assert.strictEqual(r.status, 201);
 });
 
+// ----------------------------------------------------------------- PATCH /ocorrencias/:id/status
+// Ocorrencias do seed: 1 aberta, 2 em_analise, 3 aberta, 4 resolvida, 5 rejeitada.
+const mudar = (token, id, corpo) => chamar('PATCH', `/ocorrencias/${id}/status`, { token, corpo });
+
+test('REGRA: status so avanca; resolvida nao reabre -> 409', async () => {
+  const agente = await logar('agente@prefeitura.test');
+  const analise = await mudar(agente, 1, { status: 'em_analise' }); // comentario opcional aqui
+  assert.strictEqual(analise.status, 200);
+  assert.strictEqual(analise.corpo.status, 'em_analise');
+  assert.strictEqual((await mudar(agente, 1, { status: 'aberta' })).status, 409); // nao volta
+  assert.strictEqual((await mudar(agente, 1, { status: 'em_analise' })).status, 409); // mesmo status
+  const resolvida = await mudar(agente, 1, { status: 'resolvida', comentario: 'Buraco tapado pela equipe.' });
+  assert.strictEqual(resolvida.status, 200);
+  assert.ok(resolvida.corpo.resolvido_em);
+  // resolvida e final: nenhuma outra transicao
+  assert.strictEqual((await mudar(agente, 1, { status: 'em_analise' })).status, 409);
+  assert.strictEqual((await mudar(agente, 1, { status: 'rejeitada', comentario: 'Tentando reabrir.' })).status, 409);
+  // seed: 4 ja resolvida e 5 ja rejeitada continuam finais
+  assert.strictEqual((await mudar(agente, 4, { status: 'em_analise' })).status, 409);
+  assert.strictEqual((await mudar(agente, 5, { status: 'em_analise' })).status, 409);
+});
+
+test('REGRA: resolver ou rejeitar sem justificativa -> 400', async () => {
+  const agente = await logar('agente@prefeitura.test');
+  assert.strictEqual((await mudar(agente, 3, { status: 'rejeitada' })).status, 400);
+  assert.strictEqual((await mudar(agente, 3, { status: 'rejeitada', comentario: '   ' })).status, 400);
+  assert.strictEqual((await mudar(agente, 3, { status: 'resolvida', comentario: 'ok' })).status, 400);
+  // nada mudou: continua aberta
+  const lista = await chamar('GET', '/ocorrencias?status=aberta', { token: agente });
+  assert.ok(lista.corpo.some((o) => o.id === 3));
+  // com justificativa, rejeitar direto da aberta e permitido
+  const r = await mudar(agente, 3, { status: 'rejeitada', comentario: 'Fora da competência municipal.' });
+  assert.strictEqual(r.status, 200);
+  assert.strictEqual(r.corpo.status, 'rejeitada');
+});
+
+test('PATCH status: status invalido -> 400; ocorrencia inexistente -> 404; morador -> 403', async () => {
+  const agente = await logar('agente@prefeitura.test');
+  assert.strictEqual((await mudar(agente, 2, { status: 'qualquer' })).status, 400);
+  assert.strictEqual((await mudar(agente, 2, {})).status, 400);
+  assert.strictEqual((await mudar(agente, 9999, { status: 'em_analise' })).status, 404);
+  assert.strictEqual((await mudar(await logar('maria@bairro.test'), 2, { status: 'resolvida', comentario: 'Tentando.' })).status, 403);
+});
+
+test('mudanca de status grava historico (quem, de, para, comentario) e preenche resolvido_em', async () => {
+  const hist = db.prepare('SELECT * FROM atualizacoes WHERE ocorrencia_id = 1 ORDER BY id').all();
+  assert.strictEqual(hist.length, 2);
+  assert.deepStrictEqual(
+    hist.map((h) => [h.status_anterior, h.status_novo]),
+    [['aberta', 'em_analise'], ['em_analise', 'resolvida']]
+  );
+  assert.ok(hist.every((h) => h.agente_id === 1)); // agente do token
+  assert.strictEqual(hist[1].comentario, 'Buraco tapado pela equipe.');
+  assert.ok(db.prepare('SELECT resolvido_em FROM ocorrencias WHERE id = 1').get().resolvido_em);
+  // a rejeicao invalida (sem justificativa) nao deixou nenhum rastro
+  assert.strictEqual(db.prepare('SELECT COUNT(*) AS n FROM atualizacoes WHERE ocorrencia_id = 3').get().n, 1);
+});
+
+test('transacao: se o status mudou no meio do caminho, nada e gravado (nem historico)', () => {
+  const antes = db.prepare('SELECT COUNT(*) AS n FROM atualizacoes').get().n;
+  const gravou = ocorrenciasDados.mudarStatusComHistorico({
+    id: 2, agenteId: 1, statusAnterior: 'aberta', // a 2 esta em_analise: a checagem "AND status = ?" falha
+    statusNovo: 'resolvida', comentario: 'não deveria gravar', finalizada: true,
+  });
+  assert.strictEqual(gravou, false);
+  assert.strictEqual(db.prepare('SELECT COUNT(*) AS n FROM atualizacoes').get().n, antes);
+  assert.strictEqual(db.prepare('SELECT status FROM ocorrencias WHERE id = 2').get().status, 'em_analise');
+});
+
 // ----------------------------------------------------------------- pendentes
 // Quando uma funcionalidade ficar pronta, troque o test.todo por test() e escreva o teste.
-test.todo('REGRA: status so avanca; resolvida nao reabre -> 409');
-test.todo('REGRA: rejeitar sem justificativa -> 400');
 test.todo('REGRA: so o autor edita/remove, e somente se aberta -> 403 / 409');
 test.todo('GET /ocorrencias/:id de outro morador -> 403');
-test.todo('mudanca de status grava historico e preenche resolvido_em');
 test.todo('relatorios (agregacao): por bairro e tempo medio por categoria');
