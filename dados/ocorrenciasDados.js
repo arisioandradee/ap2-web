@@ -72,6 +72,20 @@ const mudarStatusComHistorico = db.transaction(
   }
 );
 
-// TODO: atualizar, remover, historico, relatorios (agregacao).
+// Historico de mudancas de status de uma ocorrencia (JOIN com o agente que mudou).
+function historico(ocorrenciaId) {
+  return db
+    .prepare(
+      `SELECT a.id, a.status_anterior, a.status_novo, a.comentario, a.criado_em,
+              a.agente_id, u.nome AS agente_nome
+         FROM atualizacoes a
+         JOIN usuarios u ON u.id = a.agente_id
+        WHERE a.ocorrencia_id = ?
+        ORDER BY a.id`
+    )
+    .all(ocorrenciaId);
+}
 
-module.exports = { buscarPorId, listar, inserir, existeAtivaDuplicada, mudarStatusComHistorico };
+// TODO: atualizar, remover, relatorios (agregacao).
+
+module.exports = { buscarPorId, listar, inserir, existeAtivaDuplicada, mudarStatusComHistorico, historico };
