@@ -324,6 +324,37 @@ test('DELETE /ocorrencias/:id: so o autor, so se aberta (204 / 403 / 404 / 409)'
   assert.strictEqual((await chamar('POST', '/ocorrencias', { token: maria, corpo: { ...nova, endereco: 'Rua Remoção, 9' } })).status, 201);
 });
 
+// ----------------------------------------------------------------- CRUD de categorias (agente)
+test('categorias: morador nao cria, edita nem remove (403)', async () => {
+  const maria = await logar('maria@bairro.test');
+  assert.strictEqual((await chamar('POST', '/categorias', { token: maria, corpo: { nome: 'Praça', prazoDias: 10 } })).status, 403);
+  assert.strictEqual((await chamar('PUT', '/categorias/1', { token: maria, corpo: { nome: 'Praça', prazoDias: 10 } })).status, 403);
+  assert.strictEqual((await chamar('DELETE', '/categorias/1', { token: maria })).status, 403);
+});
+
+test('categorias: CRUD do agente (201, 200, 400, 404, 409, 204)', async () => {
+  const agente = await logar('agente@prefeitura.test');
+  const criada = await chamar('POST', '/categorias', { token: agente, corpo: { nome: 'Calçada quebrada', prazoDias: 10 } });
+  assert.strictEqual(criada.status, 201);
+  const id = criada.corpo.id;
+  assert.strictEqual((await chamar('GET', `/categorias/${id}`, { token: agente })).corpo.prazo_dias, 10);
+
+  const editada = await chamar('PUT', `/categorias/${id}`, { token: agente, corpo: { nome: 'Calçada danificada', prazoDias: 12 } });
+  assert.strictEqual(editada.status, 200);
+  assert.strictEqual(editada.corpo.nome, 'Calçada danificada');
+
+  assert.strictEqual((await chamar('POST', '/categorias', { token: agente, corpo: { nome: 'X', prazoDias: 0 } })).status, 400);
+  assert.strictEqual((await chamar('POST', '/categorias', { token: agente, corpo: { nome: 'Coleta de lixo', prazoDias: 3 } })).status, 409); // nome unico
+  assert.strictEqual((await chamar('PUT', '/categorias/9999', { token: agente, corpo: { nome: 'Qualquer', prazoDias: 3 } })).status, 404);
+  assert.strictEqual((await chamar('DELETE', `/categorias/${id}`, { token: agente })).status, 204);
+  assert.strictEqual((await chamar('GET', `/categorias/${id}`, { token: agente })).status, 404);
+});
+
+test('REGRA: categoria com ocorrencias nao pode ser removida -> 409', async () => {
+  const agente = await logar('agente@prefeitura.test');
+  assert.strictEqual((await chamar('DELETE', '/categorias/1', { token: agente })).status, 409);
+});
+
 // ----------------------------------------------------------------- pendentes
 // Quando uma funcionalidade ficar pronta, troque o test.todo por test() e escreva o teste.
 test.todo('relatorios (agregacao): por bairro e tempo medio por categoria');

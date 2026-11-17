@@ -55,7 +55,8 @@ Todos os dados são fictícios. O seed **apaga e recria** o banco.
 | POST | `/auth/cadastro` | público | 201, 400, 409 | ✅ |
 | POST | `/auth/login` | público | 200, 400, 401 | ✅ |
 | GET | `/categorias` 🔒 | qualquer | 200 | ✅ |
-| POST / PUT / DELETE | `/categorias[/:id]` 🔒 | agente | 201/200/204, 400, 403, 404, 409 | 🚧 |
+| GET | `/categorias/:id` 🔒 | qualquer | 200, 400, 404 | ✅ |
+| POST / PUT / DELETE | `/categorias[/:id]` 🔒 | agente | 201/200/204, 400, 403, 404, **409** (nome repetido ou com ocorrências) | ✅ |
 | GET | `/ocorrencias?status=&bairro=` 🔒 | morador (só as suas) / agente (todas) | 200, 400 | ✅ |
 | POST | `/ocorrencias` 🔒 | morador | 201, 400, **409** (duplicada) | ✅ |
 | GET | `/ocorrencias/:id` 🔒 | dono / agente | 200, 400, 403, 404 | ✅ |
