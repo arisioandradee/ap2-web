@@ -101,9 +101,47 @@ function historico(ocorrenciaId) {
     .all(ocorrenciaId);
 }
 
-// TODO: relatorios (agregacao).
+// AGREGACAO 1: ocorrencias por bairro, com a contagem em cada status.
+function relatorioPorBairro() {
+  return db
+    .prepare(
+      `SELECT bairro,
+              COUNT(*) AS total,
+              SUM(CASE WHEN status = 'aberta'     THEN 1 ELSE 0 END) AS abertas,
+              SUM(CASE WHEN status = 'em_analise' THEN 1 ELSE 0 END) AS em_analise,
+              SUM(CASE WHEN status = 'resolvida'  THEN 1 ELSE 0 END) AS resolvidas,
+              SUM(CASE WHEN status = 'rejeitada'  THEN 1 ELSE 0 END) AS rejeitadas
+         FROM ocorrencias
+        GROUP BY bairro
+        ORDER BY total DESC, bairro`
+    )
+    .all();
+}
+
+// AGREGACAO 2: tempo medio de resolucao por categoria, comparado ao prazo da categoria.
+// LEFT JOIN: categoria sem nenhuma ocorrencia resolvida continua aparecendo (resolvidas = 0).
+// em_atraso: ocorrencias ainda ativas que ja passaram do prazo da categoria.
+function relatorioTempoMedio() {
+  return db
+    .prepare(
+      `SELECT c.id AS categoria_id, c.nome AS categoria, c.prazo_dias,
+              COUNT(o.id) AS resolvidas,
+              ROUND(AVG(julianday(o.resolvido_em) - julianday(o.criado_em)), 1) AS tempo_medio_dias,
+              COALESCE(SUM(CASE WHEN julianday(o.resolvido_em) - julianday(o.criado_em) > c.prazo_dias
+                                THEN 1 ELSE 0 END), 0) AS resolvidas_fora_do_prazo,
+              (SELECT COUNT(*) FROM ocorrencias a
+                WHERE a.categoria_id = c.id
+                  AND a.status IN ('aberta', 'em_analise')
+                  AND julianday('now') - julianday(a.criado_em) > c.prazo_dias) AS em_atraso
+         FROM categorias c
+         LEFT JOIN ocorrencias o ON o.categoria_id = c.id AND o.status = 'resolvida'
+        GROUP BY c.id, c.nome, c.prazo_dias
+        ORDER BY c.nome`
+    )
+    .all();
+}
 
 module.exports = {
   buscarPorId, listar, inserir, existeAtivaDuplicada, atualizar, remover,
-  mudarStatusComHistorico, historico,
+  mudarStatusComHistorico, historico, relatorioPorBairro, relatorioTempoMedio,
 };

@@ -355,6 +355,50 @@ test('REGRA: categoria com ocorrencias nao pode ser removida -> 409', async () =
   assert.strictEqual((await chamar('DELETE', '/categorias/1', { token: agente })).status, 409);
 });
 
-// ----------------------------------------------------------------- pendentes
-// Quando uma funcionalidade ficar pronta, troque o test.todo por test() e escreva o teste.
-test.todo('relatorios (agregacao): por bairro e tempo medio por categoria');
+// ----------------------------------------------------------------- relatorios (agregacao)
+test('relatorios: so o agente acessa (401 sem token, 403 para morador)', async () => {
+  assert.strictEqual((await chamar('GET', '/relatorios/por-bairro')).status, 401);
+  const maria = await logar('maria@bairro.test');
+  assert.strictEqual((await chamar('GET', '/relatorios/por-bairro', { token: maria })).status, 403);
+  assert.strictEqual((await chamar('GET', '/relatorios/tempo-medio', { token: maria })).status, 403);
+});
+
+test('relatorio por bairro: GROUP BY, soma bate com o total e vem ordenado', async () => {
+  const agente = await logar('agente@prefeitura.test');
+  const r = await chamar('GET', '/relatorios/por-bairro', { token: agente });
+  assert.strictEqual(r.status, 200);
+  const todas = await chamar('GET', '/ocorrencias', { token: agente });
+  assert.strictEqual(r.corpo.reduce((s, l) => s + l.total, 0), todas.corpo.length);
+  for (const l of r.corpo)
+    assert.strictEqual(l.abertas + l.em_analise + l.resolvidas + l.rejeitadas, l.total);
+  const totais = r.corpo.map((l) => l.total);
+  assert.deepStrictEqual(totais, [...totais].sort((a, b) => b - a));
+  assert.ok(r.corpo.some((l) => l.bairro === 'Jardim América' && l.resolvidas >= 1));
+});
+
+test('relatorio de tempo medio: LEFT JOIN, media em dias, fora do prazo e em atraso', async () => {
+  const agente = await logar('agente@prefeitura.test');
+  // seed: Esgoto (4) tem 1 resolvida em 4 dias (prazo 5); Poda (5) so tem 1 rejeitada
+  const antes = (await chamar('GET', '/relatorios/tempo-medio', { token: agente })).corpo;
+  const esgoto = antes.find((l) => l.categoria === 'Vazamento de esgoto');
+  assert.strictEqual(esgoto.resolvidas, 1);
+  assert.strictEqual(esgoto.tempo_medio_dias, 4);
+  assert.strictEqual(esgoto.resolvidas_fora_do_prazo, 0);
+  const poda = antes.find((l) => l.categoria === 'Poda de árvore');
+  assert.strictEqual(poda.resolvidas, 0); // LEFT JOIN: a categoria continua na lista
+  assert.strictEqual(poda.tempo_medio_dias, null);
+
+  // Poda (prazo 20 dias): uma resolvida em 25 dias (estourou) e uma ainda aberta ha 30 dias (em atraso)
+  db.prepare(`INSERT INTO ocorrencias (autor_id, categoria_id, titulo, descricao, bairro, endereco, status, criado_em, resolvido_em)
+              VALUES (2, 5, 'Poda atrasada 1', 'Galho caindo na calçada.', 'Centro', 'rua poda, 1', 'resolvida',
+                      datetime('now', '-30 days'), datetime('now', '-5 days'))`).run();
+  db.prepare(`INSERT INTO ocorrencias (autor_id, categoria_id, titulo, descricao, bairro, endereco, status, criado_em)
+              VALUES (2, 5, 'Poda atrasada 2', 'Árvore sobre o poste.', 'Centro', 'rua poda, 2', 'aberta',
+                      datetime('now', '-30 days'))`).run();
+  const depois = (await chamar('GET', '/relatorios/tempo-medio', { token: agente })).corpo;
+  const p = depois.find((l) => l.categoria === 'Poda de árvore');
+  assert.strictEqual(p.resolvidas, 1);
+  assert.strictEqual(p.tempo_medio_dias, 25);
+  assert.strictEqual(p.resolvidas_fora_do_prazo, 1);
+  assert.strictEqual(p.em_atraso, 1);
+});
