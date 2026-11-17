@@ -27,6 +27,8 @@ function atualizarTela() {
   $('usuario-nome').textContent = `${usuario.nome} (${usuario.papel})`;
   $('titulo-ocorrencias').textContent =
     usuario.papel === 'agente' ? 'Todas as ocorrências' : 'Minhas ocorrências';
+  mostrar($('bloco-morador'), usuario.papel === 'morador');
+  if (usuario.papel === 'morador') carregarCategorias();
   carregarOcorrencias();
 }
 
@@ -99,6 +101,51 @@ function carregarOcorrencias() {
       el('span', { class: `selo ${o.status}` }, ROTULO_STATUS[o.status] || o.status)),
   });
 }
+
+// ---------- nova ocorrencia (morador) ----------
+async function carregarCategorias() {
+  const sel = $('sel-categoria');
+  try {
+    const categorias = await api('/categorias');
+    sel.replaceChildren(...categorias.map((c) =>
+      el('option', { value: c.id }, `${c.nome} (prazo de ${c.prazo_dias} dias)`)));
+  } catch (e) {
+    sel.replaceChildren(el('option', { value: '' }, 'Erro ao carregar categorias'));
+  }
+}
+
+function avisoOcorrencia(texto, sucesso = false) {
+  const p = $('msg-ocorrencia');
+  p.className = sucesso ? 'sucesso' : 'erro';
+  mensagem(p, texto);
+}
+
+$('form-ocorrencia').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  const f = new FormData(ev.target);
+  const botao = ev.target.querySelector('button[type="submit"]');
+  botao.disabled = true;
+  try {
+    await api('/ocorrencias', {
+      metodo: 'POST',
+      corpo: {
+        categoriaId: Number(f.get('categoriaId')),
+        titulo: f.get('titulo'),
+        descricao: f.get('descricao'),
+        bairro: f.get('bairro'),
+        endereco: f.get('endereco'),
+      },
+    });
+    ev.target.reset();
+    avisoOcorrencia('Ocorrência registrada com sucesso.', true);
+    await carregarOcorrencias();
+  } catch (e) {
+    // 400: detalhes dos campos; 409: ocorrencia ativa duplicada. O texto vem do servidor.
+    avisoOcorrencia(mensagemDeErro(e));
+  } finally {
+    botao.disabled = false;
+  }
+});
 
 // ---------- inicio ----------
 trocarAba(true);
