@@ -57,7 +57,7 @@ Todos os dados são fictícios. O seed **apaga e recria** o banco.
 | GET | `/categorias` 🔒 | qualquer | 200 | ✅ |
 | POST / PUT / DELETE | `/categorias[/:id]` 🔒 | agente | 201/200/204, 400, 403, 404, 409 | 🚧 |
 | GET | `/ocorrencias?status=&bairro=` 🔒 | morador (só as suas) / agente (todas) | 200, 400 | ✅ |
-| POST | `/ocorrencias` 🔒 | morador | 201, 400, **409** (duplicada) | 🚧 |
+| POST | `/ocorrencias` 🔒 | morador | 201, 400, **409** (duplicada) | ✅ |
 | GET | `/ocorrencias/:id` 🔒 | dono / agente | 200, 403, 404 | 🚧 |
 | GET | `/ocorrencias/:id/historico` 🔒 | dono / agente | 200, 403, 404 | 🚧 |
 | PUT | `/ocorrencias/:id` 🔒 | morador (autor) | 200, 400, 403, 404, **409** (não está aberta) | 🚧 |
@@ -81,7 +81,7 @@ Verificadas no servidor. As marcadas com 🚧 ainda precisam ser implementadas.
 
 1. ✅ **Autocadastro sempre cria `morador`:** o papel nunca é lido do corpo da requisição.
 2. ✅ **Escopo por papel:** o morador só enxerga as próprias ocorrências; o filtro vem do token.
-3. 🚧 **Sem duplicata ativa:** o mesmo morador não mantém duas ocorrências ativas (`aberta` ou `em_analise`) da mesma categoria no mesmo endereço (409). O banco já tem o índice único parcial; resolvida ou rejeitada liberam o endereço.
+3. ✅ **Sem duplicata ativa:** o mesmo morador não mantém duas ocorrências ativas (`aberta` ou `em_analise`) da mesma categoria no mesmo endereço (409). O endereço é normalizado antes da comparação, o serviço checa e o índice único parcial do banco é a última barreira; resolvida ou rejeitada liberam o endereço.
 4. 🚧 **Status só avança:** `aberta → em_analise → resolvida | rejeitada`. Resolvida e rejeitada são finais (409).
 5. 🚧 **Justificativa obrigatória:** rejeitar e resolver exigem comentário (400).
 6. 🚧 **Só o autor edita ou remove, e só enquanto estiver aberta** (403 / 409).

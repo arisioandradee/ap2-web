@@ -27,7 +27,28 @@ function listar({ autorId, status, bairro }) {
   return db.prepare(`${SELECT_BASE} ${where} ORDER BY o.criado_em DESC, o.id DESC`).all(...valores);
 }
 
-// TODO: inserir, atualizar, atualizarStatus (com registro em "atualizacoes"
+function inserir({ autorId, categoriaId, titulo, descricao, bairro, endereco }) {
+  const r = db
+    .prepare(
+      `INSERT INTO ocorrencias (autor_id, categoria_id, titulo, descricao, bairro, endereco)
+       VALUES (?, ?, ?, ?, ?, ?)`
+    )
+    .run(autorId, categoriaId, titulo, descricao, bairro, endereco);
+  return Number(r.lastInsertRowid);
+}
+
+// Ja existe ocorrencia ATIVA (aberta ou em analise) do mesmo autor, na mesma categoria e endereco?
+function existeAtivaDuplicada(autorId, categoriaId, endereco) {
+  return !!db
+    .prepare(
+      `SELECT 1 FROM ocorrencias
+        WHERE autor_id = ? AND categoria_id = ? AND endereco = ?
+          AND status IN ('aberta', 'em_analise')`
+    )
+    .get(autorId, categoriaId, endereco);
+}
+
+// TODO: atualizar, atualizarStatus (com registro em "atualizacoes"
 // dentro de uma transacao), remover, historico, relatorios (agregacao).
 
-module.exports = { buscarPorId, listar };
+module.exports = { buscarPorId, listar, inserir, existeAtivaDuplicada };

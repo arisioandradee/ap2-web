@@ -1,4 +1,5 @@
 const ocorrencias = require('../dados/ocorrenciasDados');
+const categorias = require('../dados/categoriasDados');
 const { ErroApp, naoImplementado } = require('./erros');
 
 const STATUS = ['aberta', 'em_analise', 'resolvida', 'rejeitada'];
@@ -14,17 +15,53 @@ function listar(usuario, { status, bairro } = {}) {
   });
 }
 
-// ---------------------------------------------------------------------------
-// PENDENTE: cada funcao abaixo e uma tarefa da equipe (veja as issues no CHECKLIST).
-// ---------------------------------------------------------------------------
-
 // POST /ocorrencias (morador)
-// - validar titulo (5-100), descricao (10-1000), bairro, endereco, categoriaId existente (400)
-// - normalizar o endereco (minusculas, sem espacos nas pontas) antes de gravar
-// - REGRA: ocorrencia ativa duplicada (mesmo autor + categoria + endereco) -> 409
-//   (o indice ux_ocorrencia_ativa_duplicada do banco e a ultima barreira)
-// - autorId vem do token (usuario.sub), nunca do corpo
-function criar(_usuario, _corpo) { naoImplementado(); }
+// REGRA: o mesmo morador nao mantem duas ocorrencias ATIVAS da mesma categoria no mesmo
+// endereco (409). O indice ux_ocorrencia_ativa_duplicada do banco e a ultima barreira
+// caso duas requisicoes cheguem ao mesmo tempo.
+function criar(usuario, corpo) {
+  const { categoriaId, titulo, descricao, bairro, endereco } = corpo || {};
+
+  const erros = [];
+  if (!Number.isInteger(categoriaId)) erros.push('categoriaId deve ser inteiro');
+  if (typeof titulo !== 'string' || titulo.trim().length < 5 || titulo.trim().length > 100)
+    erros.push('titulo deve ter de 5 a 100 caracteres');
+  if (typeof descricao !== 'string' || descricao.trim().length < 10 || descricao.trim().length > 1000)
+    erros.push('descricao deve ter de 10 a 1000 caracteres');
+  if (typeof bairro !== 'string' || bairro.trim().length < 2 || bairro.trim().length > 60)
+    erros.push('bairro deve ter de 2 a 60 caracteres');
+  if (typeof endereco !== 'string' || endereco.trim().length < 5 || endereco.trim().length > 150)
+    erros.push('endereco deve ter de 5 a 150 caracteres');
+  if (erros.length) throw new ErroApp(400, 'Dados inválidos', erros);
+
+  if (!categorias.buscarPorId(categoriaId)) throw new ErroApp(400, 'Categoria inexistente');
+
+  // Normaliza o endereco para a comparacao funcionar ("Rua A,  10" == "rua a, 10").
+  const enderecoNormalizado = endereco.trim().replace(/\s+/g, ' ').toLowerCase();
+  const dados = {
+    autorId: usuario.sub, // vem do TOKEN verificado, nunca do corpo
+    categoriaId,
+    titulo: titulo.trim(),
+    descricao: descricao.trim(),
+    bairro: bairro.trim(),
+    endereco: enderecoNormalizado,
+  };
+
+  const mensagemDuplicada = 'Você já tem uma ocorrência em aberto dessa categoria nesse endereço';
+  if (ocorrencias.existeAtivaDuplicada(dados.autorId, categoriaId, enderecoNormalizado))
+    throw new ErroApp(409, mensagemDuplicada);
+
+  try {
+    return ocorrencias.buscarPorId(ocorrencias.inserir(dados));
+  } catch (e) {
+    if (e.code === 'SQLITE_CONSTRAINT_UNIQUE') throw new ErroApp(409, mensagemDuplicada);
+    throw e;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// PENDENTE: as funcoes abaixo ainda nao foram implementadas (respondem 501).
+// ---------------------------------------------------------------------------
 
 // PUT /ocorrencias/:id (morador)
 // - REGRA: so o autor edita (403) e somente enquanto estiver "aberta" (409)

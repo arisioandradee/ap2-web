@@ -122,10 +122,60 @@ test('JSON malformado -> 400 e rota inexistente -> 404 (erros centralizados)', a
   assert.strictEqual((await chamar('GET', '/nao-existe')).status, 404);
 });
 
-// ----------------------------------------------------------------- pendentes (a equipe implementa)
+// ----------------------------------------------------------------- POST /ocorrencias
+const nova = {
+  categoriaId: 1,
+  titulo: 'Buraco fundo na esquina',
+  descricao: 'Buraco com mais de meio metro de profundidade.',
+  bairro: 'Centro',
+  endereco: 'Rua Nova, 10',
+};
+
+test('POST /ocorrencias: cria (201); autorId vem do token e nao do corpo', async () => {
+  const token = await logar('joao@bairro.test'); // joao = usuario 3
+  const r = await chamar('POST', '/ocorrencias', { token, corpo: { ...nova, autorId: 2, status: 'resolvida' } });
+  assert.strictEqual(r.status, 201);
+  assert.strictEqual(r.corpo.autor_nome, 'João Morador');
+  assert.strictEqual(r.corpo.status, 'aberta');
+  assert.strictEqual(r.corpo.endereco, 'rua nova, 10'); // endereco normalizado
+});
+
+test('POST /ocorrencias: campos invalidos e categoria inexistente -> 400', async () => {
+  const token = await logar('joao@bairro.test');
+  const curto = await chamar('POST', '/ocorrencias', { token, corpo: { ...nova, titulo: 'abc' } });
+  assert.strictEqual(curto.status, 400);
+  assert.ok(curto.corpo.detalhes.length > 0);
+  const semCorpo = await chamar('POST', '/ocorrencias', { token, corpo: { x: 1 } });
+  assert.strictEqual(semCorpo.status, 400);
+  const semCategoria = await chamar('POST', '/ocorrencias', { token, corpo: { ...nova, categoriaId: 999 } });
+  assert.strictEqual(semCategoria.status, 400);
+});
+
+test('REGRA: ocorrencia ativa duplicada (mesmo autor, categoria e endereco) -> 409', async () => {
+  const token = await logar('maria@bairro.test');
+  const corpo = { ...nova, endereco: 'Praça Central, 5' };
+  assert.strictEqual((await chamar('POST', '/ocorrencias', { token, corpo })).status, 201);
+  // mesmo endereco, mesmo com espacos e maiusculas diferentes -> continua duplicada
+  const dup = await chamar('POST', '/ocorrencias', { token, corpo: { ...corpo, endereco: '  PRAÇA   central, 5 ' } });
+  assert.strictEqual(dup.status, 409);
+  // outra categoria no mesmo endereco, ou outro endereco na mesma categoria -> permitido
+  assert.strictEqual(
+    (await chamar('POST', '/ocorrencias', { token, corpo: { ...corpo, categoriaId: 2 } })).status, 201);
+  assert.strictEqual(
+    (await chamar('POST', '/ocorrencias', { token, corpo: { ...corpo, endereco: 'Praça Central, 6' } })).status, 201);
+});
+
+test('REGRA: ocorrencia resolvida libera o endereco para uma nova (indice parcial)', async () => {
+  // no seed, o Joao tem uma ocorrencia RESOLVIDA (categoria 4, "avenida central, 800")
+  const token = await logar('joao@bairro.test');
+  const r = await chamar('POST', '/ocorrencias', {
+    token, corpo: { ...nova, categoriaId: 4, endereco: 'Avenida Central, 800' },
+  });
+  assert.strictEqual(r.status, 201);
+});
+
+// ----------------------------------------------------------------- pendentes
 // Quando uma funcionalidade ficar pronta, troque o test.todo por test() e escreva o teste.
-test.todo('POST /ocorrencias: cria (201) e valida campos (400)');
-test.todo('REGRA: ocorrencia ativa duplicada (mesmo autor, categoria e endereco) -> 409');
 test.todo('REGRA: status so avanca; resolvida nao reabre -> 409');
 test.todo('REGRA: rejeitar sem justificativa -> 400');
 test.todo('REGRA: so o autor edita/remove, e somente se aberta -> 403 / 409');
