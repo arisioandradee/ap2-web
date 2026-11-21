@@ -15,12 +15,13 @@ function lerId(req) {
 const soMorador = exigirPapel('morador');
 const soAgente = exigirPapel('agente');
 
-// Implementada (exemplo): lista com JOIN, filtrada pelo papel do token.
+// Lista paginada com JOIN, filtrada pelo papel do token: ?status=&bairro=&pagina=&limite=
 router.get('/', (req, res) =>
-  res.json(servico.listar(req.user, { status: req.query.status, bairro: req.query.bairro }))
+  res.json(servico.listar(req.user, {
+    status: req.query.status, bairro: req.query.bairro, pagina: req.query.pagina, limite: req.query.limite,
+  }))
 );
 
-// As rotas abaixo ja estao protegidas e com o papel correto; falta implementar o servico.
 router.post('/', soMorador, (req, res) => res.status(201).json(servico.criar(req.user, req.body)));
 router.get('/:id', (req, res) => res.json(servico.obter(req.user, lerId(req))));
 router.get('/:id/historico', (req, res) => res.json(servico.historico(req.user, lerId(req))));

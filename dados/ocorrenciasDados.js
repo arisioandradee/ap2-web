@@ -17,14 +17,27 @@ function buscarPorId(id) {
 }
 
 // Filtros opcionais. Os FRAGMENTOS de SQL sao fixos; so os VALORES vao em "?".
-function listar({ autorId, status, bairro }) {
+function montarFiltro({ autorId, status, bairro }) {
   const condicoes = [];
   const valores = [];
   if (autorId) { condicoes.push('o.autor_id = ?'); valores.push(autorId); }
   if (status)  { condicoes.push('o.status = ?');   valores.push(status); }
   if (bairro)  { condicoes.push('o.bairro = ?');   valores.push(bairro); }
-  const where = condicoes.length ? `WHERE ${condicoes.join(' AND ')}` : '';
-  return db.prepare(`${SELECT_BASE} ${where} ORDER BY o.criado_em DESC, o.id DESC`).all(...valores);
+  return { where: condicoes.length ? `WHERE ${condicoes.join(' AND ')}` : '', valores };
+}
+
+// Uma PAGINA da listagem. A ordem e estavel (data e id) para as paginas nao se repetirem.
+function listar({ limite, deslocamento, ...filtros }) {
+  const { where, valores } = montarFiltro(filtros);
+  return db
+    .prepare(`${SELECT_BASE} ${where} ORDER BY o.criado_em DESC, o.id DESC LIMIT ? OFFSET ?`)
+    .all(...valores, limite, deslocamento);
+}
+
+// Total de registros com o mesmo filtro (para calcular quantas paginas existem).
+function contar(filtros) {
+  const { where, valores } = montarFiltro(filtros);
+  return db.prepare(`SELECT COUNT(*) AS total FROM ocorrencias o ${where}`).get(...valores).total;
 }
 
 function inserir({ autorId, categoriaId, titulo, descricao, bairro, endereco }) {
@@ -142,6 +155,6 @@ function relatorioTempoMedio() {
 }
 
 module.exports = {
-  buscarPorId, listar, inserir, existeAtivaDuplicada, atualizar, remover,
+  buscarPorId, listar, contar, inserir, existeAtivaDuplicada, atualizar, remover,
   mudarStatusComHistorico, historico, relatorioPorBairro, relatorioTempoMedio,
 };

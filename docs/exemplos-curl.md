@@ -76,6 +76,15 @@ curl -s $B/ocorrencias/$ID/historico -H "$(auth $MARIA)" # quem mudou, de/para e
 curl -i -X PUT $B/ocorrencias/$ID -H "$J" -H "$(auth $MARIA)" -d "$NOVA"   # 409: já não está aberta
 ```
 
+## Paginação
+
+```bash
+curl -s "$B/ocorrencias?limite=2&pagina=1" -H "$(auth $AG)"   # { "itens": [2 registros], "total": 5, "pagina": 1, "limite": 2, "totalPaginas": 3 }
+curl -s "$B/ocorrencias?limite=2&pagina=3" -H "$(auth $AG)"   # última página, com 1 registro
+curl -i "$B/ocorrencias?limite=999" -H "$(auth $AG)"          # 400: limite deve ser inteiro entre 1 e 50
+curl -s "$B/ocorrencias?status=rejeitada" -H "$(auth $AG)"    # o total respeita o filtro
+```
+
 ## Relatórios (agregação) e categorias
 
 ```bash
