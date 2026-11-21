@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="css/estilo.css">
   <link rel="stylesheet" href="css/entrada.css">
   <link rel="stylesheet" href="css/menu.css">
+  <link rel="stylesheet" href="css/graficos.css">
 </head>
 <body>
   <a class="pular" href="#conteudo">Pular para o conteúdo</a>
@@ -58,6 +59,11 @@
 
         <!-- Navegacao do agente -->
         <nav id="nav-agente" class="menu-nav" aria-label="Seções do painel" hidden>
+          <p class="menu-grupo">Painel</p>
+          <button type="button" class="menu-item" data-visao="geral" title="Visão geral">
+            <svg class="ic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 13h8V3H3v10zM13 21h8V11h-8v10zM13 3v6h8V3h-8zM3 21h8v-6H3v6z"/></svg>
+            <span class="menu-rotulo">Visão geral</span>
+          </button>
           <p class="menu-grupo">Atendimento</p>
           <button type="button" class="menu-item ativo" data-visao="ocorrencias" title="Ocorrências">
             <svg class="ic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 12h6M9 16h4"/></svg>
@@ -81,6 +87,11 @@
 
         <!-- Navegacao do morador -->
         <nav id="nav-morador" class="menu-nav" aria-label="Minhas ocorrências" hidden>
+          <p class="menu-grupo">Painel</p>
+          <button type="button" class="menu-item" data-visao="geral" title="Visão geral">
+            <svg class="ic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 13h8V3H3v10zM13 21h8V11h-8v10zM13 3v6h8V3h-8zM3 21h8v-6H3v6z"/></svg>
+            <span class="menu-rotulo">Visão geral</span>
+          </button>
           <p class="menu-grupo">Ocorrências</p>
           <button type="button" class="menu-item ativo" data-visao="ocorrencias" title="Minhas ocorrências">
             <svg class="ic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 12h6M9 16h4"/></svg>
@@ -207,6 +218,18 @@
 
     <!-- APLICACAO LOGADA -->
     <section id="tela-app" hidden>
+      <!-- Visao geral (agente e morador) -->
+      <div id="visao-geral" hidden>
+        <div class="pagina-topo">
+          <div>
+            <h1 id="geral-titulo">Visão geral</h1>
+            <p id="geral-desc"></p>
+          </div>
+          <button type="button" id="btn-geral-atualizar" class="secundario"><span>Atualizar</span></button>
+        </div>
+        <div id="geral-conteudo"></div>
+      </div>
+
       <div id="visao-ocorrencias">
         <div class="pagina-topo">
           <div>
@@ -288,11 +311,14 @@
 
         <div class="cartao">
           <h2>Ocorrências por bairro</h2>
+          <p class="pequeno">Cada barra mostra como as ocorrências do bairro estão distribuídas por status.</p>
+          <div id="rel-grafico-bairros" class="grafico-caixa"></div>
           <div id="rel-bairros" class="lista"></div>
         </div>
         <div class="cartao">
           <h2>Tempo médio de resolução por categoria</h2>
-          <p class="pequeno">Compara a média de dias das ocorrências resolvidas com o prazo da categoria. "Em atraso" são as ainda abertas que já passaram do prazo.</p>
+          <p class="pequeno">Compara a média de dias das ocorrências resolvidas com o prazo da categoria (a marca tracejada). "Em atraso" são as ainda abertas que já passaram do prazo.</p>
+          <div id="rel-grafico-tempo" class="grafico-caixa"></div>
           <div id="rel-tempo" class="lista"></div>
         </div>
       </div>
