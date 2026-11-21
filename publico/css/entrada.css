@@ -154,3 +154,7 @@ body.tela-entrada .aviso { margin: 0; border-radius: 0; text-align: center; }
   .entrada-caixa input { font-size: 16px; }
   .botao-entrada, .entrada-caixa input { height: 46px; }
 }
+
+/* botoes "fantasma" da entrada: sem a caixa dos botoes comuns */
+.olho, .link { border: 0; box-shadow: none; }
+.link { display: inline; }

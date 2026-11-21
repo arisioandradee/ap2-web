@@ -208,6 +208,14 @@
     <!-- APLICACAO LOGADA -->
     <section id="tela-app" hidden>
       <div id="visao-ocorrencias">
+        <div class="pagina-topo">
+          <div>
+            <h1 id="ocorrencias-titulo">Ocorrências</h1>
+            <p id="ocorrencias-desc"></p>
+          </div>
+          <button type="button" id="btn-nova-rapida" hidden><span>Nova ocorrência</span></button>
+        </div>
+
       <!-- Somente agente -->
       <div id="bloco-agente" class="cartao" hidden>
         <h2>Filtros</h2>
@@ -221,13 +229,12 @@
               <option value="rejeitada">Rejeitada</option>
             </select></label>
           <label>Bairro <select id="filtro-bairro"><option value="">Todos</option></select></label>
-          <button type="button" id="btn-limpar-filtros" class="secundario">Limpar filtros</button>
+          <button type="button" id="btn-limpar-filtros" class="secundario"><span>Limpar filtros</span></button>
         </form>
         <p id="msg-agente" role="alert" hidden></p>
       </div>
 
       <div id="cartao-lista" class="cartao">
-        <h2 id="titulo-ocorrencias">Ocorrências</h2>
         <p id="msg-lista" role="alert" hidden></p>
         <div id="lista-ocorrencias" class="lista"></div>
         <nav id="paginacao" class="paginacao" aria-label="Paginação das ocorrências" hidden></nav>
@@ -235,7 +242,7 @@
 
       <!-- Detalhe de uma ocorrencia (substitui a lista enquanto aberto) -->
       <div id="bloco-detalhe" class="cartao" hidden>
-        <button type="button" id="btn-voltar" class="secundario pequeno-btn">← Voltar para a lista</button>
+        <button type="button" id="btn-voltar" class="secundario pequeno-btn"><span>Voltar para a lista</span></button>
         <div id="detalhe-conteudo"></div>
         <h3>Histórico</h3>
         <div id="linha-do-tempo" class="lista"></div>
@@ -245,8 +252,14 @@
 
       <!-- Nova ocorrencia e edicao (morador) -->
       <div id="visao-nova" hidden>
+        <div class="pagina-topo">
+          <div>
+            <h1 id="titulo-form">Nova ocorrência</h1>
+            <p>Descreva o problema com detalhes para a prefeitura conseguir atender.</p>
+          </div>
+        </div>
+
         <div id="bloco-morador" class="cartao">
-          <h2 id="titulo-form">Nova ocorrência</h2>
           <form id="form-ocorrencia" class="grade">
             <label>Categoria <select name="categoriaId" id="sel-categoria" required></select></label>
             <label>Título <input name="titulo" required minlength="5" maxlength="100" placeholder="Ex.: Buraco grande na rua"></label>
@@ -256,7 +269,7 @@
               <textarea name="descricao" required minlength="10" maxlength="1000" rows="3"
                 placeholder="Descreva o problema com detalhes"></textarea></label>
             <div class="acoes larga">
-              <button type="submit" id="btn-enviar-ocorrencia">Registrar ocorrência</button>
+              <button type="submit" id="btn-enviar-ocorrencia"><span>Registrar ocorrência</span></button>
               <button type="button" id="btn-cancelar-edicao" class="secundario" hidden>Cancelar edição</button>
             </div>
           </form>
@@ -266,6 +279,13 @@
 
       <!-- Relatorios (agente) -->
       <div id="visao-relatorios" hidden>
+        <div class="pagina-topo">
+          <div>
+            <h1>Relatórios</h1>
+            <p>Números e gráficos para acompanhar o atendimento da prefeitura.</p>
+          </div>
+        </div>
+
         <div class="cartao">
           <h2>Ocorrências por bairro</h2>
           <div id="rel-bairros" class="lista"></div>
@@ -279,6 +299,13 @@
 
       <!-- Agentes (agente) -->
       <div id="visao-agentes" hidden>
+        <div class="pagina-topo">
+          <div>
+            <h1>Agentes</h1>
+            <p>Quem atende as ocorrências em nome da prefeitura.</p>
+          </div>
+        </div>
+
         <div class="cartao">
           <h2>Novo agente da prefeitura</h2>
           <form id="form-agente" class="grade">
@@ -287,7 +314,7 @@
             <label>Senha inicial (8+ caracteres, com letra e número)
               <input name="senha" type="password" required minlength="8" autocomplete="new-password"></label>
             <div class="acoes">
-              <button type="submit" id="btn-enviar-agente">Cadastrar agente</button>
+              <button type="submit" id="btn-enviar-agente"><span>Cadastrar agente</span></button>
             </div>
           </form>
           <p class="pequeno">O novo agente entra com este e-mail e esta senha e passa a ver e atender todas as ocorrências. Informe a senha por um canal seguro.</p>
@@ -301,13 +328,20 @@
 
       <!-- Categorias (agente) -->
       <div id="visao-categorias" hidden>
+        <div class="pagina-topo">
+          <div>
+            <h1>Categorias</h1>
+            <p>Os tipos de problema e o prazo de atendimento de cada um.</p>
+          </div>
+        </div>
+
         <div class="cartao">
           <h2 id="titulo-form-categoria">Nova categoria</h2>
           <form id="form-categoria" class="grade">
             <label>Nome <input name="nome" required minlength="2" maxlength="60" placeholder="Ex.: Calçada quebrada"></label>
             <label>Prazo de atendimento (dias) <input name="prazoDias" type="number" required min="1" max="365" step="1"></label>
             <div class="acoes">
-              <button type="submit" id="btn-enviar-categoria">Criar categoria</button>
+              <button type="submit" id="btn-enviar-categoria"><span>Criar categoria</span></button>
               <button type="button" id="btn-cancelar-categoria" class="secundario" hidden>Cancelar edição</button>
             </div>
           </form>

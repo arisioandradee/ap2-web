@@ -1,5 +1,6 @@
 import { api, sessao, mensagemDeErro } from './api.js';
 import { el, mostrar, mensagem, montarLista } from './ui.js';
+import { icone } from './icones.js';
 import {
   ROTULO_STATUS, ROTULO_PAPEL, iniciaisDe, formatarData, formatarDataHora, descreverPrazo, numeroBR,
 } from './formatar.js';
@@ -47,8 +48,12 @@ function atualizarTela() {
   mensagem($('msg-novo-agente'), '');
   $('form-agente').reset(); // nunca deixa a senha de um agente anterior no formulario
   preencherUsuario(usuario);
-  $('titulo-ocorrencias').textContent =
-    usuario.papel === 'agente' ? 'Todas as ocorrências' : 'Minhas ocorrências';
+  const ehAgente = usuario.papel === 'agente';
+  $('ocorrencias-titulo').textContent = ehAgente ? 'Ocorrências' : 'Minhas ocorrências';
+  $('ocorrencias-desc').textContent = ehAgente
+    ? 'Acompanhe, analise e responda as ocorrências registradas pelos moradores.'
+    : 'Acompanhe o que você registrou e o que a prefeitura já respondeu.';
+  mostrar($('btn-nova-rapida'), !ehAgente);
   mostrar($('bloco-agente'), usuario.papel === 'agente');
   mostrar($('nav-agente'), usuario.papel === 'agente');
   mostrar($('nav-morador'), usuario.papel === 'morador');
@@ -287,6 +292,7 @@ const ACOES_AGENTE = {
   em_analise: [['resolvida', 'Resolver'], ['rejeitada', 'Rejeitar']],
 };
 const COMENTARIO_OBRIGATORIO = ['resolvida', 'rejeitada'];
+const ICONE_ACAO = { em_analise: 'iniciar', resolvida: 'ok', rejeitada: 'fechar' };
 
 const POR_PAGINA = 5;
 let paginaAtual = 1;
@@ -333,19 +339,19 @@ function desenharPaginacao(r) {
     el('button', {
       type: 'button', class: 'secundario pequeno-btn', disabled: r.pagina <= 1 ? '' : null,
       onclick: () => carregarOcorrencias({ pagina: r.pagina - 1 }),
-    }, '← Anterior'),
+    }, icone('esquerda', 14), 'Anterior'),
     el('span', { class: 'pequeno', 'aria-live': 'polite' },
       `Página ${r.pagina} de ${r.totalPaginas} · ${r.total} ocorrência(s)`),
     el('button', {
       type: 'button', class: 'secundario pequeno-btn', disabled: r.pagina >= r.totalPaginas ? '' : null,
       onclick: () => carregarOcorrencias({ pagina: r.pagina + 1 }),
-    }, 'Próxima →'));
+    }, 'Próxima', icone('direita', 14)));
   mostrar(nav, true);
 }
 
 function desenharOcorrencia(o, agente) {
   const linha = el('div', { class: 'linha' },
-    el('div', {},
+    el('div', { class: 'rel-info' },
       el('button', { type: 'button', class: 'link-titulo', onclick: () => abrirDetalhe(o.id) }, o.titulo),
       el('div', { class: 'pequeno' },
         `${o.categoria_nome} · ${o.bairro} · ${o.endereco} · ${formatarData(o.criado_em)}` +
@@ -356,8 +362,8 @@ function desenharOcorrencia(o, agente) {
   // (403 se nao for dele, 409 se ja nao estiver aberta); o botao so evita o clique inutil.
   if (!agente && o.status === 'aberta') {
     linha.append(el('div', { class: 'acoes' },
-      el('button', { type: 'button', class: 'secundario pequeno-btn', onclick: () => iniciarEdicao(o) }, 'Editar'),
-      el('button', { type: 'button', class: 'perigo pequeno-btn', onclick: () => removerOcorrencia(o) }, 'Remover')));
+      el('button', { type: 'button', class: 'secundario pequeno-btn', onclick: () => iniciarEdicao(o) }, icone('editar', 14), 'Editar'),
+      el('button', { type: 'button', class: 'perigo pequeno-btn', onclick: () => removerOcorrencia(o) }, icone('lixeira', 14), 'Remover')));
   }
 
   const acoes = agente ? ACOES_AGENTE[o.status] : null;
@@ -369,7 +375,7 @@ function desenharOcorrencia(o, agente) {
           type: 'button',
           class: novoStatus === 'rejeitada' ? 'perigo pequeno-btn' : 'pequeno-btn',
           onclick: () => abrirPainelStatus(painel, o, novoStatus, rotulo),
-        }, rotulo))));
+        }, icone(ICONE_ACAO[novoStatus], 14), rotulo))));
     linha.append(painel);
   }
   return linha;
@@ -383,7 +389,7 @@ function abrirPainelStatus(painel, ocorrencia, novoStatus, rotulo) {
     placeholder: obrigatorio ? 'Explique a resposta ou o motivo (mínimo 5 caracteres)' : 'Comentário (opcional)',
   });
   const erro = el('p', { class: 'erro', role: 'alert', hidden: '' });
-  const confirmar = el('button', { type: 'button' }, `Confirmar: ${rotulo.toLowerCase()}`);
+  const confirmar = el('button', { type: 'button' }, icone('ok', 15), `Confirmar: ${rotulo.toLowerCase()}`);
   const cancelar = el('button', { type: 'button', class: 'secundario', onclick: () => {
     painel.hidden = true; painel.replaceChildren();
   } }, 'Cancelar');
@@ -609,7 +615,7 @@ function avisoCategoria(texto, sucesso = false) {
 
 function modoEdicaoCategoria(ativo) {
   $('titulo-form-categoria').textContent = ativo ? 'Editar categoria' : 'Nova categoria';
-  $('btn-enviar-categoria').textContent = ativo ? 'Salvar alterações' : 'Criar categoria';
+  $('btn-enviar-categoria').querySelector('span').textContent = ativo ? 'Salvar alterações' : 'Criar categoria';
   mostrar($('btn-cancelar-categoria'), ativo);
   if (!ativo) editandoCategoriaId = null;
 }
@@ -687,7 +693,7 @@ let editandoId = null;
 
 function modoEdicao(ativo) {
   $('titulo-form').textContent = ativo ? 'Editar ocorrência' : 'Nova ocorrência';
-  $('btn-enviar-ocorrencia').textContent = ativo ? 'Salvar alterações' : 'Registrar ocorrência';
+  $('btn-enviar-ocorrencia').querySelector('span').textContent = ativo ? 'Salvar alterações' : 'Registrar ocorrência';
   mostrar($('btn-cancelar-edicao'), ativo);
   if (!ativo) editandoId = null;
 }
@@ -766,6 +772,14 @@ $('form-ocorrencia').addEventListener('submit', async (ev) => {
     botao.disabled = false;
   }
 });
+
+// ---------- botoes de apoio ----------
+// Icones dos botoes que ja vem no HTML (o texto fica no <span>, que o codigo troca sem apagar o icone).
+for (const [id, nome] of [
+  ['btn-nova-rapida', 'mais'], ['btn-enviar-ocorrencia', 'salvar'], ['btn-enviar-categoria', 'mais'],
+  ['btn-enviar-agente', 'mais'], ['btn-limpar-filtros', 'limpar'], ['btn-voltar', 'esquerda'],
+]) $(id).prepend(icone(nome, 16));
+$('btn-nova-rapida').addEventListener('click', () => irPara('nova'));
 
 // ---------- inicio ----------
 desenharTrilhas($('trilhas')); // ondas de luz do fundo da tela de entrada
