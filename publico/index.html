@@ -8,6 +8,7 @@
   <title>Zela — Ocorrências do bairro</title>
   <link rel="icon" href="img/logo.svg" type="image/svg+xml">
   <link rel="stylesheet" href="css/estilo.css">
+  <link rel="stylesheet" href="css/entrada.css">
 </head>
 <body>
   <a class="pular" href="#conteudo">Pular para o conteúdo</a>
@@ -28,26 +29,103 @@
   <main id="conteudo" tabindex="-1">
     <p id="aviso-global" class="aviso" role="alert" hidden></p>
 
-    <!-- LOGIN / CADASTRO -->
-    <section id="tela-auth" hidden>
-      <div class="cartao estreito">
-        <div class="abas">
-          <button id="aba-login" class="aba ativa" type="button">Entrar</button>
-          <button id="aba-cadastro" class="aba" type="button">Criar conta</button>
+    <!-- ENTRADA: login e cadastro (tela dividida: vitrine do sistema + formulario) -->
+    <section id="tela-auth" class="entrada" hidden>
+      <div class="entrada-vitrine">
+        <svg id="trilhas" class="trilhas" aria-hidden="true" viewBox="0 0 1000 800" preserveAspectRatio="xMidYMid slice" fill="none"></svg>
+
+        <div class="entrada-marca">
+          <img src="img/logo.svg" alt="" width="40" height="40">
+          <span>Zela</span>
         </div>
-        <form id="form-login">
-          <label>E-mail <input name="email" type="email" required autocomplete="username"></label>
-          <label>Senha <input name="senha" type="password" required autocomplete="current-password"></label>
-          <button type="submit">Entrar</button>
-        </form>
-        <form id="form-cadastro" hidden>
-          <label>Nome <input name="nome" required minlength="2" maxlength="100"></label>
-          <label>E-mail <input name="email" type="email" required autocomplete="username"></label>
-          <label>Senha (8+ caracteres, com letra e número)
-            <input name="senha" type="password" required minlength="8" autocomplete="new-password"></label>
-          <button type="submit">Criar conta</button>
-        </form>
-        <p id="erro-auth" class="erro" role="alert" hidden></p>
+
+        <!-- Ilustracao decorativa (sem dados reais): uma lista de ocorrencias e uma resposta da prefeitura -->
+        <div class="previa" aria-hidden="true">
+          <div class="vidro vidro-lista">
+            <div class="vidro-topo"><span class="ponto"></span><span class="barra b-24"></span><span class="barra b-10 claro"></span></div>
+            <div class="vidro-linha">
+              <span class="icone-pino"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7zm0 9.5a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5z"/></svg></span>
+              <span class="textos"><span class="barra b-28"></span><span class="barra fina b-16"></span></span>
+              <span class="chip chip-analise">Em análise</span>
+            </div>
+            <div class="vidro-linha">
+              <span class="icone-pino ambar"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7zm0 9.5a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5z"/></svg></span>
+              <span class="textos"><span class="barra b-24"></span><span class="barra fina b-20"></span></span>
+              <span class="chip chip-aberta">Aberta</span>
+            </div>
+            <div class="vidro-linha">
+              <span class="icone-pino claro"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7zm0 9.5a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5z"/></svg></span>
+              <span class="textos"><span class="barra b-32"></span><span class="barra fina b-12"></span></span>
+              <span class="chip chip-resolvida">Resolvida</span>
+            </div>
+          </div>
+
+          <div class="vidro vidro-resposta">
+            <span class="icone-ok"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>
+            <span class="textos"><span class="barra b-75"></span><span class="barra fina b-50"></span></span>
+            <span class="chip chip-resposta">Respondida</span>
+          </div>
+        </div>
+
+        <div class="entrada-texto">
+          <h2>Seu bairro, mais perto da prefeitura.</h2>
+          <p>Registre buracos, lixo e iluminação e acompanhe cada etapa, do aviso até a resposta.</p>
+        </div>
+      </div>
+
+      <div class="entrada-painel">
+        <div class="mancha mancha-1" aria-hidden="true"></div>
+        <div class="mancha mancha-2" aria-hidden="true"></div>
+
+        <div class="entrada-caixa">
+          <h1 id="titulo-entrada">Bem-vindo de volta</h1>
+          <p id="subtitulo-entrada" class="entrada-sub">Entre com o seu e-mail e a sua senha.</p>
+
+          <p id="erro-auth" class="alerta" role="alert" hidden></p>
+
+          <form id="form-login">
+            <label>E-mail
+              <input name="email" type="email" required autocomplete="username" placeholder="voce@email.com">
+            </label>
+            <label>Senha
+              <span class="campo-senha">
+                <input name="senha" type="password" required autocomplete="current-password" placeholder="Sua senha">
+                <button type="button" class="olho" aria-label="Mostrar senha" aria-pressed="false">
+                  <svg class="ic-ver" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>
+                  <svg class="ic-esconder" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l18 18M10.6 6.1A10.8 10.8 0 0 1 12 6c6.4 0 10 6 10 6a17.6 17.6 0 0 1-3.2 3.9M6.6 6.7A17.3 17.3 0 0 0 2 12s3.6 6 10 6c1.7 0 3.2-.4 4.5-1M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>
+                </button>
+              </span>
+            </label>
+            <button type="submit" class="botao-entrada"><span class="giro" aria-hidden="true"></span><span class="rotulo-botao">Entrar</span></button>
+          </form>
+
+          <form id="form-cadastro" hidden>
+            <label>Nome
+              <input name="nome" required minlength="2" maxlength="100" autocomplete="name" placeholder="Como você se chama">
+            </label>
+            <label>E-mail
+              <input name="email" type="email" required autocomplete="username" placeholder="voce@email.com">
+            </label>
+            <label>Senha
+              <span class="campo-senha">
+                <input name="senha" type="password" required minlength="8" autocomplete="new-password" placeholder="Crie uma senha" aria-describedby="regras-senha">
+                <button type="button" class="olho" aria-label="Mostrar senha" aria-pressed="false">
+                  <svg class="ic-ver" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>
+                  <svg class="ic-esconder" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l18 18M10.6 6.1A10.8 10.8 0 0 1 12 6c6.4 0 10 6 10 6a17.6 17.6 0 0 1-3.2 3.9M6.6 6.7A17.3 17.3 0 0 0 2 12s3.6 6 10 6c1.7 0 3.2-.4 4.5-1M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>
+                </button>
+              </span>
+            </label>
+            <ul id="regras-senha" class="regras" aria-label="Requisitos da senha">
+              <li data-regra="tamanho">Pelo menos 8 caracteres</li>
+              <li data-regra="letra">Uma letra</li>
+              <li data-regra="numero">Um número</li>
+            </ul>
+            <button type="submit" class="botao-entrada"><span class="giro" aria-hidden="true"></span><span class="rotulo-botao">Criar conta</span></button>
+          </form>
+
+          <p id="troca-login" class="entrada-troca">Ainda não tem conta? <button type="button" class="link" id="ir-cadastro">Criar conta</button></p>
+          <p id="troca-cadastro" class="entrada-troca" hidden>Já tem conta? <button type="button" class="link" id="ir-login">Entrar</button></p>
+        </div>
       </div>
     </section>
 
