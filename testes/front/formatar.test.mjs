@@ -2,8 +2,24 @@
 import test from 'node:test';
 import assert from 'node:assert';
 import {
-  ROTULO_STATUS, formatarData, paraData, formatarDataHora, numeroBR, descreverPrazo,
+  ROTULO_STATUS, ROTULO_PAPEL, iniciaisDe, formatarData, paraData, formatarDataHora, numeroBR, descreverPrazo,
 } from '../../publico/js/formatar.js';
+
+test('iniciaisDe: primeira e ultima palavra do nome, em maiusculas (avatar)', () => {
+  assert.strictEqual(iniciaisDe('Maria Moradora'), 'MM');
+  assert.strictEqual(iniciaisDe('Carla de Souza Agente'), 'CA');
+  assert.strictEqual(iniciaisDe('  joão   morador  '), 'JM');
+  assert.strictEqual(iniciaisDe('Paulo'), 'PA');       // uma palavra: as duas primeiras letras
+  assert.strictEqual(iniciaisDe('Z'), 'ZZ');
+});
+
+test('iniciaisDe: nome vazio ou invalido nao quebra', () => {
+  for (const entrada of ['', '   ', null, undefined]) assert.strictEqual(iniciaisDe(entrada), '?');
+});
+
+test('ROTULO_PAPEL: nome amigavel de cada papel', () => {
+  assert.deepStrictEqual(ROTULO_PAPEL, { morador: 'Morador', agente: 'Agente da prefeitura' });
+});
 
 test('formatarData: "AAAA-MM-DD hh:mm:ss" vira "DD/MM/AAAA"', () => {
   assert.strictEqual(formatarData('2026-11-14 10:00:00'), '14/11/2026');

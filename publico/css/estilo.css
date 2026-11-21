@@ -36,18 +36,7 @@ body {
 .pular:focus { top: 8px; }
 main:focus { outline: none; }
 
-/* ---------- topo ---------- */
-.topo {
-  display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
-  padding: 10px 24px; background: var(--cor-primaria); color: #fff;
-}
-.marca { display: flex; align-items: center; gap: 10px; }
-.marca img { width: 36px; height: 36px; border-radius: 8px; background: #fff; }
-.marca h1 { margin: 0; font-size: 1.3rem; letter-spacing: .02em; }
-.marca small { opacity: .85; font-size: .8rem; }
-#usuario-barra { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
-
-main { max-width: 960px; margin: 24px auto; padding: 0 16px; }
+main { max-width: 960px; margin: 24px auto; padding: 0 20px; }
 
 /* ---------- cartoes e tipografia ---------- */
 .cartao {
@@ -82,13 +71,6 @@ button.perigo { background: var(--cor-erro); }
 button.perigo:hover { background: #8f1d17; }
 .pequeno-btn { padding: 5px 12px; font-size: .85rem; }
 .acoes { display: flex; gap: 8px; flex-wrap: wrap; }
-
-/* ---------- abas (login e secoes do agente) ---------- */
-.abas { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
-.aba { background: #e3ecea; color: var(--cor-texto); }
-.aba:hover { background: #d3e0dd; }
-.aba.ativa { background: var(--cor-primaria); color: #fff; }
-#tela-app > .abas { margin-bottom: 16px; }
 
 /* ---------- mensagens ---------- */
 .erro { color: var(--cor-erro); margin: 8px 0 0; }
@@ -144,8 +126,6 @@ progress { width: 160px; height: 14px; accent-color: var(--cor-primaria); }
 
 /* ---------- celular ---------- */
 @media (max-width: 640px) {
-  .topo { padding: 10px 14px; }
-  .marca small { display: none; }
   main { margin: 14px auto; padding: 0 12px; }
   .cartao { padding: 14px; }
   .cartao.estreito { margin: 16px auto; }
@@ -158,7 +138,6 @@ progress { width: 160px; height: 14px; accent-color: var(--cor-primaria); }
   .linha { align-items: flex-start; }
   .linha > .acoes { width: 100%; }
   .linha > .acoes button { flex: 1 1 auto; }
-  .abas .aba { flex: 1 1 auto; }
   progress { width: 100%; }
   .acao-status .acoes button { flex: 1 1 auto; }
 }
