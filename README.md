@@ -35,7 +35,7 @@ npm start                 # http://localhost:3000
 
 Não é preciso instalar compilador: o arquivo `.npmrc` do projeto faz o npm usar os binários prontos que o `better-sqlite3` e o `bcrypt` já trazem. Sem ele, o `npm install` com o `package-lock.json` tenta compilar o `better-sqlite3` e falha em máquinas sem Visual Studio.
 
-Outros comandos: `npm run dev` (reinicia ao salvar) e `npm test` (testes automatizados).
+Outros comandos: `npm run dev` (reinicia ao salvar) e `npm test` (todos os testes automatizados). Também: `npm run test:api` (só a API) e `npm run test:front` (só o front).
 
 Para gerar um `JWT_SECRET`: `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`
 
@@ -116,7 +116,7 @@ servicos/     regras de negócio (lançam ErroApp com status HTTP)
 dados/        SQL parametrizado + schema.sql
 middlewares/  autenticar (401), exigirPapel (403), tratarErros, seguranca
 publico/      front end (api.js, ui.js, app.js; quatro estados de tela)
-testes/       testes de integração (node:test, 31 testes)
+testes/       api.test.js: testes de integração da API (43); front/: testes do front com jsdom (34)
 docs/         roteiro de curl da demonstração (exemplos-curl.md)
 ```
 
@@ -157,13 +157,14 @@ Veja [`dados/schema.sql`](dados/schema.sql): `usuarios`, `categorias`, `ocorrenc
 | **Token em `localStorage`** | simples para um front sem framework | cookie `HttpOnly` evita roubo por XSS, mas exigiria proteção contra CSRF; aqui o risco de XSS é reduzido por `textContent` e CSP |
 | **Limite de tentativas de login por e-mail e por IP**, feito sem biblioteca, em memória | trava a adivinhação de senha; conta só as falhas (401) e trata e-mail inexistente igual ao existente, para não revelar quem tem conta | quem erra 5 vezes a senha de alguém bloqueia aquela conta por 15 minutos (aceito); em memória, reiniciar o servidor zera os contadores, e com vários servidores seria preciso um armazenamento compartilhado (ex.: Redis) |
 | **Datas em UTC no banco**, convertidas para o horário local no front | evita erro de fuso e deixa os relatórios coerentes | |
+| **Testes do front sem navegador**: `ui.js` e `api.js` rodam no `jsdom` (DOM simulado) com `fetch` falso; as contas de prazo e formatação ficam em `formatar.js`, puras | testa de verdade os quatro estados de tela, o token no cabeçalho, o tratamento de 401 e a proteção contra XSS, rodando em segundos e com `npm test` | o fluxo completo na tela (cliques e formulários) foi conferido à mão no navegador; um teste de ponta a ponta exigiria uma ferramenta como o Playwright. O `publico/package.json` (`"type": "module"`) existe só para o Node reconhecer os módulos do front |
 | **Front em HTML, CSS e JS puros (módulos)**, sem framework | o foco é a integração com a API e os quatro estados de tela, com poucas dependências | um framework ajudaria em telas mais complexas |
 | **CSP `default-src 'self'`** e nenhum estilo ou script inline | bloqueia scripts injetados e força o código a ficar em arquivos | |
 | **Paginação no servidor** (`LIMIT`/`OFFSET`), com ordem estável (data e `id`) e total na resposta | listas grandes não travam a tela nem a rede, e as páginas nunca repetem nem perdem registros; limite máximo de 50 impede pedir tudo de uma vez | `OFFSET` fica lento com milhões de linhas (a alternativa seria paginar por cursor); se o dado muda entre duas páginas, um item pode "pular" de página |
 | **SQLite** (`better-sqlite3`) | zero configuração, roda 100% local e a API síncrona simplifica as transações | um único escritor por vez; para produção, PostgreSQL |
 | **`.npmrc` com `ignore-scripts=true`** | o teste do zero mostrou que, com o `package-lock.json`, o npm tentava compilar o `better-sqlite3` e falhava sem compilador; os binários prontos já vêm no pacote | remover o `package-lock.json` também resolveria, mas perderia as versões fixas |
 
-**Limitações conhecidas:** só HTTP local (HTTPS apenas na publicação), e nenhuma integração com sistemas reais da prefeitura (é uma prova de conceito).
+**Limitações conhecidas:** só HTTP local (HTTPS apenas na publicação), sem testes de ponta a ponta no navegador real, e nenhuma integração com sistemas reais da prefeitura (é uma prova de conceito).
 
 ## 10. Quem fez o quê
 
@@ -171,4 +172,4 @@ Projeto individual.
 
 | Pessoa | Áreas |
 |---|---|
-| **Arisio Soares Andrade Filho** | Todo o projeto: modelagem do banco (`schema.sql`) e dados de demonstração (`seed.js`); organização em camadas; autenticação com bcrypt e JWT, papéis (401/403) e erros centralizados; API de ocorrências (criar, listar, detalhe, histórico, editar, remover e mudar status em transação), de categorias e de relatórios com agregação; front end completo (login, formulário, painel do agente, detalhe com linha do tempo, relatórios, categorias, layout responsivo); 31 testes de integração; documentação (README e roteiro de `curl`) |
+| **Arisio Soares Andrade Filho** | Todo o projeto: modelagem do banco (`schema.sql`) e dados de demonstração (`seed.js`); organização em camadas; autenticação com bcrypt e JWT, papéis (401/403) e erros centralizados; API de ocorrências (criar, listar, detalhe, histórico, editar, remover e mudar status em transação), de categorias e de relatórios com agregação; front end completo (login, formulário, painel do agente, detalhe com linha do tempo, relatórios, categorias, agentes, paginação, layout responsivo); limite de tentativas de login; 77 testes automatizados (API e front); documentação (README e roteiro de `curl`) |
