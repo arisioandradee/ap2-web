@@ -1,13 +1,26 @@
 const express = require('express');
 const servico = require('../servicos/categoriasServico');
-const { autenticar } = require('../middlewares/autenticar');
+const { autenticar, exigirPapel } = require('../middlewares/autenticar');
+const { ErroApp } = require('../servicos/erros');
 
-// Exemplo completo do padrao: rota fina, protegida, sem SQL e sem regra.
 const router = express.Router();
-router.use(autenticar);
+router.use(autenticar); // TODAS as rotas deste recurso exigem login
+
+function lerId(req) {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id <= 0) throw new ErroApp(400, 'id inválido');
+  return id;
+}
+
+const soAgente = exigirPapel('agente');
 
 router.get('/', (_req, res) => res.json(servico.listar()));
-
-// TODO: POST, PUT e DELETE (somente agente: exigirPapel('agente')).
+router.get('/:id', (req, res) => res.json(servico.obter(lerId(req))));
+router.post('/', soAgente, (req, res) => res.status(201).json(servico.criar(req.body)));
+router.put('/:id', soAgente, (req, res) => res.json(servico.atualizar(lerId(req), req.body)));
+router.delete('/:id', soAgente, (req, res) => {
+  servico.remover(lerId(req));
+  res.status(204).end();
+});
 
 module.exports = router;
