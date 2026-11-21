@@ -154,7 +154,70 @@ function relatorioTempoMedio() {
     .all();
 }
 
+// ---------------------------------------------------------------- resumo e serie (graficos)
+// Todas aceitam { autorId }: com autorId (morador) so contam as dele; sem, contam tudo (agente).
+// Os fragmentos de SQL sao fixos; so os VALORES vao em "?".
+
+// Cartoes e rosca: contagem por status, ocorrencias em atraso, tempo medio e total por categoria.
+function resumo({ autorId } = {}) {
+  const valores = autorId ? [autorId] : [];
+  const e = autorId ? ' AND o.autor_id = ?' : '';           // acrescenta ao WHERE que ja existe
+  const onde = autorId ? ' WHERE o.autor_id = ?' : '';      // abre um WHERE novo
+
+  const porStatus = db
+    .prepare(`SELECT o.status, COUNT(*) AS total FROM ocorrencias o${onde} GROUP BY o.status`)
+    .all(...valores);
+
+  const emAtraso = db
+    .prepare(
+      `SELECT COUNT(*) AS n
+         FROM ocorrencias o JOIN categorias c ON c.id = o.categoria_id
+        WHERE o.status IN ('aberta', 'em_analise')
+          AND julianday('now') - julianday(o.criado_em) > c.prazo_dias${e}`
+    )
+    .get(...valores).n;
+
+  const tempoMedioDias = db
+    .prepare(
+      `SELECT ROUND(AVG(julianday(o.resolvido_em) - julianday(o.criado_em)), 1) AS media
+         FROM ocorrencias o WHERE o.status = 'resolvida'${e}`
+    )
+    .get(...valores).media;
+
+  // LEFT JOIN: categoria sem nenhuma ocorrencia continua aparecendo (total 0)
+  const porCategoria = db
+    .prepare(
+      `SELECT c.nome AS categoria, COUNT(o.id) AS total
+         FROM categorias c
+         LEFT JOIN ocorrencias o ON o.categoria_id = c.id${autorId ? ' AND o.autor_id = ?' : ''}
+        GROUP BY c.id, c.nome
+        ORDER BY total DESC, c.nome`
+    )
+    .all(...valores);
+
+  return { porStatus, emAtraso, tempoMedioDias, porCategoria };
+}
+
+// Linha do tempo: quantas ocorrencias foram criadas e quantas resolvidas em cada dia (datas em UTC).
+function serieDiaria({ autorId, desde } = {}) {
+  const e = autorId ? ' AND o.autor_id = ?' : '';
+  const criadas = db
+    .prepare(
+      `SELECT date(o.criado_em) AS dia, COUNT(*) AS total FROM ocorrencias o
+        WHERE date(o.criado_em) >= ?${e} GROUP BY dia`
+    )
+    .all(desde, ...(autorId ? [autorId] : []));
+  const resolvidas = db
+    .prepare(
+      `SELECT date(o.resolvido_em) AS dia, COUNT(*) AS total FROM ocorrencias o
+        WHERE o.status = 'resolvida' AND date(o.resolvido_em) >= ?${e} GROUP BY dia`
+    )
+    .all(desde, ...(autorId ? [autorId] : []));
+  return { criadas, resolvidas };
+}
+
 module.exports = {
   buscarPorId, listar, contar, inserir, existeAtivaDuplicada, atualizar, remover,
   mudarStatusComHistorico, historico, relatorioPorBairro, relatorioTempoMedio,
+  resumo, serieDiaria,
 };
