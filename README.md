@@ -24,7 +24,7 @@ O front funciona no celular (layout responsivo), tem foco visível para quem usa
 
 ## 2. Como instalar e rodar
 
-Requer **Node.js 20+**.
+Requer **Node.js 22 ou superior** (exigência do `better-sqlite3`).
 
 ```bash
 npm install
@@ -32,6 +32,8 @@ cp .env.example .env      # depois edite o .env e preencha o JWT_SECRET
 npm run seed              # cria o banco e os dados de demonstração
 npm start                 # http://localhost:3000
 ```
+
+Não é preciso instalar compilador: o arquivo `.npmrc` do projeto faz o npm usar os binários prontos que o `better-sqlite3` e o `bcrypt` já trazem. Sem ele, o `npm install` com o `package-lock.json` tenta compilar o `better-sqlite3` e falha em máquinas sem Visual Studio.
 
 Outros comandos: `npm run dev` (reinicia ao salvar) e `npm test` (testes automatizados).
 
@@ -147,6 +149,7 @@ Veja [`dados/schema.sql`](dados/schema.sql): `usuarios`, `categorias`, `ocorrenc
 | **Front em HTML, CSS e JS puros (módulos)**, sem framework | o foco é a integração com a API e os quatro estados de tela, com poucas dependências | um framework ajudaria em telas mais complexas |
 | **CSP `default-src 'self'`** e nenhum estilo ou script inline | bloqueia scripts injetados e força o código a ficar em arquivos | |
 | **SQLite** (`better-sqlite3`) | zero configuração, roda 100% local e a API síncrona simplifica as transações | um único escritor por vez; para produção, PostgreSQL |
+| **`.npmrc` com `ignore-scripts=true`** | o teste do zero mostrou que, com o `package-lock.json`, o npm tentava compilar o `better-sqlite3` e falhava sem compilador; os binários prontos já vêm no pacote | remover o `package-lock.json` também resolveria, mas perderia as versões fixas |
 
 **Limitações conhecidas:** sem paginação das listas, sem limite de tentativas de login, só HTTP local (HTTPS apenas na publicação), e nenhuma integração com sistemas reais da prefeitura (é uma prova de conceito).
 
