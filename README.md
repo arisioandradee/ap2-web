@@ -10,7 +10,17 @@ Sistema web em que **moradores registram problemas do bairro** (buraco, poste ap
 | Ator | Casos de uso |
 |---|---|
 | **Morador** | criar conta, entrar, registrar ocorrência, ver *suas* ocorrências, editar ou remover a sua enquanto estiver aberta, ver o histórico |
-| **Agente da prefeitura** | entrar, ver *todas* as ocorrências, mudar o status com comentário, ver relatórios por bairro e tempo médio de resolução |
+| **Agente da prefeitura** | entrar, ver *todas* as ocorrências (com filtros por status e bairro), mudar o status com comentário, ver relatórios por bairro e tempo médio de resolução, gerenciar as categorias e seus prazos |
+
+**Telas do front end** (`publico/`), todas com os quatro estados de tela (carregando, erro, vazio e dados):
+
+| Quem | Tela |
+|---|---|
+| Todos | login e cadastro; detalhe da ocorrência com prazo e linha do tempo do histórico |
+| Morador | formulário de nova ocorrência (que também serve para editar); lista das próprias ocorrências com editar e remover enquanto abertas |
+| Agente | abas **Ocorrências** (filtros e mudança de status com comentário), **Relatórios** e **Categorias** (criar, editar e excluir) |
+
+O front funciona no celular (layout responsivo), tem foco visível para quem usa o teclado e link "Pular para o conteúdo". A marca em `publico/img/logo.svg` é provisória: para usar a logo oficial, basta substituir esse arquivo (mantendo o nome).
 
 ## 2. Como instalar e rodar
 
