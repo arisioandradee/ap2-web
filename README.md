@@ -69,7 +69,7 @@ Todos os dados são fictícios. O seed **apaga e recria** o banco.
 | GET | `/categorias` 🔒 | qualquer | 200 | ✅ |
 | GET | `/categorias/:id` 🔒 | qualquer | 200, 400, 404 | ✅ |
 | POST / PUT / DELETE | `/categorias[/:id]` 🔒 | agente | 201/200/204, 400, 403, 404, **409** (nome repetido ou com ocorrências) | ✅ |
-| GET | `/ocorrencias?status=&bairro=` 🔒 | morador (só as suas) / agente (todas) | 200, 400 | ✅ |
+| GET | `/ocorrencias?status=&bairro=&pagina=&limite=` 🔒 | morador (só as suas) / agente (todas) | 200 (paginado), 400 | ✅ |
 | POST | `/ocorrencias` 🔒 | morador | 201, 400, **409** (duplicada) | ✅ |
 | GET | `/ocorrencias/:id` 🔒 | dono / agente | 200, 400, 403, 404 | ✅ |
 | GET | `/ocorrencias/:id/historico` 🔒 | dono / agente | 200, 400, 403, 404 | ✅ |
@@ -78,6 +78,12 @@ Todos os dados são fictícios. O seed **apaga e recria** o banco.
 | DELETE | `/ocorrencias/:id` 🔒 | morador (autor) | 204, 400, 403, 404, **409** (não está aberta) | ✅ |
 | GET | `/relatorios/por-bairro` 🔒 | agente | 200, 401, 403 | ✅ |
 | GET | `/relatorios/tempo-medio` 🔒 | agente | 200, 401, 403 | ✅ |
+
+A listagem é **paginada** (`pagina` a partir de 1; `limite` de 1 a 50, padrão 10) e responde com o total, para o front montar os controles:
+
+```json
+{ "itens": [ { "id": 7, "titulo": "...", "status": "aberta" } ], "total": 14, "pagina": 1, "limite": 5, "totalPaginas": 3 }
+```
 
 Exemplo de corpo do `POST /ocorrencias`:
 
@@ -150,10 +156,11 @@ Veja [`dados/schema.sql`](dados/schema.sql): `usuarios`, `categorias`, `ocorrenc
 | **Datas em UTC no banco**, convertidas para o horário local no front | evita erro de fuso e deixa os relatórios coerentes | |
 | **Front em HTML, CSS e JS puros (módulos)**, sem framework | o foco é a integração com a API e os quatro estados de tela, com poucas dependências | um framework ajudaria em telas mais complexas |
 | **CSP `default-src 'self'`** e nenhum estilo ou script inline | bloqueia scripts injetados e força o código a ficar em arquivos | |
+| **Paginação no servidor** (`LIMIT`/`OFFSET`), com ordem estável (data e `id`) e total na resposta | listas grandes não travam a tela nem a rede, e as páginas nunca repetem nem perdem registros; limite máximo de 50 impede pedir tudo de uma vez | `OFFSET` fica lento com milhões de linhas (a alternativa seria paginar por cursor); se o dado muda entre duas páginas, um item pode "pular" de página |
 | **SQLite** (`better-sqlite3`) | zero configuração, roda 100% local e a API síncrona simplifica as transações | um único escritor por vez; para produção, PostgreSQL |
 | **`.npmrc` com `ignore-scripts=true`** | o teste do zero mostrou que, com o `package-lock.json`, o npm tentava compilar o `better-sqlite3` e falhava sem compilador; os binários prontos já vêm no pacote | remover o `package-lock.json` também resolveria, mas perderia as versões fixas |
 
-**Limitações conhecidas:** sem paginação das listas, só HTTP local (HTTPS apenas na publicação), e nenhuma integração com sistemas reais da prefeitura (é uma prova de conceito).
+**Limitações conhecidas:** só HTTP local (HTTPS apenas na publicação), e nenhuma integração com sistemas reais da prefeitura (é uma prova de conceito).
 
 ## 10. Quem fez o quê
 

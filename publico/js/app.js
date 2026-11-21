@@ -43,7 +43,7 @@ function atualizarTela() {
     mensagem($('msg-agente'), '');
     carregarBairros();
   }
-  carregarOcorrencias();
+  carregarOcorrencias({ pagina: 1 });
 }
 
 document.addEventListener('sessao-expirada', () => {
@@ -136,20 +136,59 @@ const ACOES_AGENTE = {
 };
 const COMENTARIO_OBRIGATORIO = ['resolvida', 'rejeitada'];
 
-function carregarOcorrencias() {
+const POR_PAGINA = 5;
+let paginaAtual = 1;
+
+// Carrega uma pagina da lista (a paginacao e feita no servidor). Sem argumento, recarrega a
+// pagina em que o usuario esta; filtros e novos registros pedem { pagina: 1 }.
+function carregarOcorrencias({ pagina = paginaAtual } = {}) {
   const agente = sessao.usuario?.papel === 'agente';
-  const filtros = new URLSearchParams();
+  const filtros = new URLSearchParams({ limite: String(POR_PAGINA) });
   if (agente && $('filtro-status').value) filtros.set('status', $('filtro-status').value);
   if (agente && $('filtro-bairro').value) filtros.set('bairro', $('filtro-bairro').value);
-  const consulta = filtros.toString() ? `?${filtros}` : '';
-  const filtrado = consulta !== '';
+  const filtrado = filtros.has('status') || filtros.has('bairro');
+  let resposta = null;
 
-  return montarLista($('lista-ocorrencias'), {
-    carregar: () => api(`/ocorrencias${consulta}`),
+  const lista = montarLista($('lista-ocorrencias'), {
+    carregar: async () => {
+      filtros.set('pagina', String(pagina));
+      let r = await api(`/ocorrencias?${filtros}`);
+      if (r.itens.length === 0 && r.total > 0 && r.pagina > r.totalPaginas) {
+        // a pagina deixou de existir (ex.: o ultimo item dela foi removido): vai para a ultima
+        filtros.set('pagina', String(r.totalPaginas));
+        r = await api(`/ocorrencias?${filtros}`);
+      }
+      resposta = r;
+      paginaAtual = r.pagina;
+      return r.itens;
+    },
     textoVazio: !agente ? 'Você ainda não registrou ocorrências.'
       : filtrado ? 'Nenhuma ocorrência com esses filtros.' : 'Nenhuma ocorrência registrada.',
     desenhar: (o) => desenharOcorrencia(o, agente),
   });
+  return lista.then(() => desenharPaginacao(resposta));
+}
+
+// Controles "Anterior | Pagina X de Y | Proxima". So aparecem quando ha mais de uma pagina.
+function desenharPaginacao(r) {
+  const nav = $('paginacao');
+  if (!r || r.totalPaginas <= 1) {
+    nav.replaceChildren();
+    mostrar(nav, false);
+    return;
+  }
+  nav.replaceChildren(
+    el('button', {
+      type: 'button', class: 'secundario pequeno-btn', disabled: r.pagina <= 1 ? '' : null,
+      onclick: () => carregarOcorrencias({ pagina: r.pagina - 1 }),
+    }, '← Anterior'),
+    el('span', { class: 'pequeno', 'aria-live': 'polite' },
+      `Página ${r.pagina} de ${r.totalPaginas} · ${r.total} ocorrência(s)`),
+    el('button', {
+      type: 'button', class: 'secundario pequeno-btn', disabled: r.pagina >= r.totalPaginas ? '' : null,
+      onclick: () => carregarOcorrencias({ pagina: r.pagina + 1 }),
+    }, 'Próxima →'));
+  mostrar(nav, true);
 }
 
 function desenharOcorrencia(o, agente) {
@@ -315,13 +354,14 @@ async function carregarBairros() {
   }
 }
 
-$('filtro-status').addEventListener('change', carregarOcorrencias);
-$('filtro-bairro').addEventListener('change', carregarOcorrencias);
+// Mudou o filtro: volta para a primeira pagina.
+$('filtro-status').addEventListener('change', () => carregarOcorrencias({ pagina: 1 }));
+$('filtro-bairro').addEventListener('change', () => carregarOcorrencias({ pagina: 1 }));
 $('form-filtros').addEventListener('submit', (ev) => ev.preventDefault());
 $('btn-limpar-filtros').addEventListener('click', () => {
   $('filtro-status').value = '';
   $('filtro-bairro').value = '';
-  carregarOcorrencias();
+  carregarOcorrencias({ pagina: 1 });
 });
 
 // ---------- nova ocorrencia (morador) ----------
@@ -538,7 +578,8 @@ $('form-ocorrencia').addEventListener('submit', async (ev) => {
     });
     cancelarEdicao();
     avisoOcorrencia(editando ? 'Ocorrência atualizada.' : 'Ocorrência registrada com sucesso.', true);
-    await carregarOcorrencias();
+    // a nova ocorrencia aparece no topo (primeira pagina); a editada fica na pagina em que estava
+    await carregarOcorrencias(editando ? {} : { pagina: 1 });
   } catch (e) {
     // 400: detalhes dos campos; 403/409: sem permissao, nao esta mais aberta ou duplicada.
     // O texto vem do servidor.

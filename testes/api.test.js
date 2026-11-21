@@ -138,11 +138,57 @@ test('categorias: lista para qualquer usuario logado', async () => {
 });
 
 test('ocorrencias: morador so ve as proprias; agente ve todas', async () => {
-  const maria = await chamar('GET', '/ocorrencias', { token: await logar('maria@bairro.test') });
-  assert.ok(maria.corpo.length > 0);
-  assert.ok(maria.corpo.every((o) => o.autor_nome === 'Maria Moradora'));
-  const agente = await chamar('GET', '/ocorrencias', { token: await logar('agente@prefeitura.test') });
-  assert.ok(agente.corpo.length > maria.corpo.length);
+  const maria = await chamar('GET', '/ocorrencias?limite=50', { token: await logar('maria@bairro.test') });
+  assert.ok(maria.corpo.itens.length > 0);
+  assert.ok(maria.corpo.itens.every((o) => o.autor_nome === 'Maria Moradora'));
+  const agente = await chamar('GET', '/ocorrencias?limite=50', { token: await logar('agente@prefeitura.test') });
+  assert.ok(agente.corpo.total > maria.corpo.total);
+});
+
+// ----------------------------------------------------------------- paginacao
+test('paginacao: padrao de 10 por pagina, com total e totalPaginas', async () => {
+  const agente = await logar('agente@prefeitura.test');
+  const r = await chamar('GET', '/ocorrencias', { token: agente });
+  assert.strictEqual(r.status, 200);
+  assert.deepStrictEqual(Object.keys(r.corpo).sort(), ['itens', 'limite', 'pagina', 'total', 'totalPaginas']);
+  assert.strictEqual(r.corpo.pagina, 1);
+  assert.strictEqual(r.corpo.limite, 10);
+  assert.strictEqual(r.corpo.total, 5); // seed: 5 ocorrencias
+  assert.strictEqual(r.corpo.totalPaginas, 1);
+});
+
+test('paginacao: paginas nao repetem nem perdem registros e respeitam a ordem', async () => {
+  const agente = await logar('agente@prefeitura.test');
+  const todas = (await chamar('GET', '/ocorrencias?limite=50', { token: agente })).corpo.itens;
+  const p1 = (await chamar('GET', '/ocorrencias?limite=2&pagina=1', { token: agente })).corpo;
+  const p2 = (await chamar('GET', '/ocorrencias?limite=2&pagina=2', { token: agente })).corpo;
+  const p3 = (await chamar('GET', '/ocorrencias?limite=2&pagina=3', { token: agente })).corpo;
+  assert.strictEqual(p1.totalPaginas, Math.ceil(todas.length / 2));
+  assert.deepStrictEqual(
+    [...p1.itens, ...p2.itens, ...p3.itens].map((o) => o.id),
+    todas.map((o) => o.id) // mesma ordem da lista inteira, sem repetir
+  );
+  // pagina alem do fim: lista vazia, mas o total continua correto
+  const alem = (await chamar('GET', '/ocorrencias?limite=2&pagina=99', { token: agente })).corpo;
+  assert.deepStrictEqual(alem.itens, []);
+  assert.strictEqual(alem.total, todas.length);
+});
+
+test('paginacao: o total respeita os filtros e o escopo do morador', async () => {
+  const agente = await logar('agente@prefeitura.test');
+  const filtrado = (await chamar('GET', '/ocorrencias?status=rejeitada&limite=1', { token: agente })).corpo;
+  assert.ok(filtrado.total >= 1);
+  assert.ok(filtrado.itens.every((o) => o.status === 'rejeitada'));
+  const maria = (await chamar('GET', '/ocorrencias?limite=1', { token: await logar('maria@bairro.test') })).corpo;
+  assert.ok(maria.total > 1 && maria.itens.length === 1);
+  assert.ok(maria.itens.every((o) => o.autor_nome === 'Maria Moradora')); // nunca vaza as de outros
+});
+
+test('paginacao: pagina/limite invalidos e bairro repetido -> 400 (nunca 500)', async () => {
+  const token = await logar('agente@prefeitura.test');
+  for (const consulta of ['pagina=0', 'pagina=-1', 'pagina=abc', 'limite=0', 'limite=51', 'limite=1.5', 'pagina=1&pagina=2', 'bairro=a&bairro=b'])
+    assert.strictEqual((await chamar('GET', `/ocorrencias?${consulta}`, { token })).status, 400, consulta);
+  assert.strictEqual((await chamar('GET', '/ocorrencias?limite=50&pagina=1', { token })).status, 200);
 });
 
 test('ocorrencias: filtro de status invalido -> 400', async () => {
@@ -250,8 +296,8 @@ test('REGRA: resolver ou rejeitar sem justificativa -> 400', async () => {
   assert.strictEqual((await mudar(agente, 3, { status: 'rejeitada', comentario: '   ' })).status, 400);
   assert.strictEqual((await mudar(agente, 3, { status: 'resolvida', comentario: 'ok' })).status, 400);
   // nada mudou: continua aberta
-  const lista = await chamar('GET', '/ocorrencias?status=aberta', { token: agente });
-  assert.ok(lista.corpo.some((o) => o.id === 3));
+  const lista = await chamar('GET', '/ocorrencias?status=aberta&limite=50', { token: agente });
+  assert.ok(lista.corpo.itens.some((o) => o.id === 3));
   // com justificativa, rejeitar direto da aberta e permitido
   const r = await mudar(agente, 3, { status: 'rejeitada', comentario: 'Fora da competência municipal.' });
   assert.strictEqual(r.status, 200);
@@ -413,8 +459,8 @@ test('relatorio por bairro: GROUP BY, soma bate com o total e vem ordenado', asy
   const agente = await logar('agente@prefeitura.test');
   const r = await chamar('GET', '/relatorios/por-bairro', { token: agente });
   assert.strictEqual(r.status, 200);
-  const todas = await chamar('GET', '/ocorrencias', { token: agente });
-  assert.strictEqual(r.corpo.reduce((s, l) => s + l.total, 0), todas.corpo.length);
+  const todas = await chamar('GET', '/ocorrencias?limite=1', { token: agente });
+  assert.strictEqual(r.corpo.reduce((s, l) => s + l.total, 0), todas.corpo.total);
   for (const l of r.corpo)
     assert.strictEqual(l.abertas + l.em_analise + l.resolvidas + l.rejeitadas, l.total);
   const totais = r.corpo.map((l) => l.total);

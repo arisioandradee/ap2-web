@@ -4,15 +4,40 @@ const { ErroApp } = require('./erros');
 
 const STATUS = ['aberta', 'em_analise', 'resolvida', 'rejeitada'];
 
-// IMPLEMENTADO (exemplo do padrao): o morador so enxerga o que e dele;
-// o agente enxerga tudo. O filtro vem do TOKEN, nunca de parametro da requisicao.
-function listar(usuario, { status, bairro } = {}) {
+const LIMITE_PADRAO = 10;
+const LIMITE_MAXIMO = 50;
+
+// Le um numero inteiro da query string (sempre texto). Ausente -> padrao; invalido -> 400.
+function lerInteiro(valor, padrao, nome, minimo, maximo) {
+  if (valor === undefined || valor === '') return padrao;
+  if (!/^\d+$/.test(String(valor)) || Number(valor) < minimo || Number(valor) > maximo)
+    throw new ErroApp(400, 'Dados inválidos', [`${nome} deve ser um inteiro entre ${minimo} e ${maximo}`]);
+  return Number(valor);
+}
+
+// GET /ocorrencias: o morador so enxerga o que e dele; o agente enxerga tudo. O filtro por dono
+// vem do TOKEN, nunca de parametro da requisicao. A resposta e paginada (padrao 10, maximo 50).
+function listar(usuario, { status, bairro, pagina, limite } = {}) {
   if (status && !STATUS.includes(status)) throw new ErroApp(400, 'status inválido');
-  return ocorrencias.listar({
+  // a query string pode trazer lista/objeto (?bairro=a&bairro=b): so texto e aceito
+  if (bairro !== undefined && typeof bairro !== 'string') throw new ErroApp(400, 'bairro inválido');
+  const numeroPagina = lerInteiro(pagina, 1, 'pagina', 1, 1000000);
+  const porPagina = lerInteiro(limite, LIMITE_PADRAO, 'limite', 1, LIMITE_MAXIMO);
+
+  const filtros = {
     autorId: usuario.papel === 'morador' ? usuario.sub : undefined,
     status,
     bairro,
-  });
+  };
+  const total = ocorrencias.contar(filtros);
+  const itens = ocorrencias.listar({ ...filtros, limite: porPagina, deslocamento: (numeroPagina - 1) * porPagina });
+  return {
+    itens,
+    total,
+    pagina: numeroPagina,
+    limite: porPagina,
+    totalPaginas: Math.max(1, Math.ceil(total / porPagina)),
+  };
 }
 
 const MENSAGEM_DUPLICADA = 'Você já tem uma ocorrência em aberto dessa categoria nesse endereço';
