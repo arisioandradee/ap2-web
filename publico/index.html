@@ -45,7 +45,7 @@
     <section id="tela-app" hidden>
       <!-- Somente morador -->
       <div id="bloco-morador" class="cartao" hidden>
-        <h2>Nova ocorrência</h2>
+        <h2 id="titulo-form">Nova ocorrência</h2>
         <form id="form-ocorrencia" class="grade">
           <label>Categoria <select name="categoriaId" id="sel-categoria" required></select></label>
           <label>Título <input name="titulo" required minlength="5" maxlength="100" placeholder="Ex.: Buraco grande na rua"></label>
@@ -54,7 +54,10 @@
           <label class="larga">Descrição
             <textarea name="descricao" required minlength="10" maxlength="1000" rows="3"
               placeholder="Descreva o problema com detalhes"></textarea></label>
-          <button type="submit">Registrar ocorrência</button>
+          <div class="acoes larga">
+            <button type="submit" id="btn-enviar-ocorrencia">Registrar ocorrência</button>
+            <button type="button" id="btn-cancelar-edicao" class="secundario" hidden>Cancelar edição</button>
+          </div>
         </form>
         <p id="msg-ocorrencia" role="alert" hidden></p>
       </div>
