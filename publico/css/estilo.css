@@ -55,3 +55,9 @@ input[name="placa"] { text-transform: uppercase; }
 textarea { padding: 8px; border: 1px solid var(--cor-borda); border-radius: 6px; font: inherit; resize: vertical; }
 .larga { grid-column: 1 / -1; }
 .sucesso { color: var(--cor-ok); margin: 8px 0 0; }
+
+/* Painel do agente */
+.acao-status { flex-basis: 100%; background: #f7f9fb; border: 1px solid var(--cor-borda); border-radius: 8px; padding: 12px; }
+.acao-status textarea { width: 100%; }
+.acao-status .acoes { margin-top: 8px; }
+.pequeno-btn { padding: 5px 12px; font-size: .85rem; }
