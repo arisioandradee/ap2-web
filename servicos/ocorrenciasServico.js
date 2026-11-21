@@ -15,11 +15,11 @@ function listar(usuario, { status, bairro } = {}) {
   });
 }
 
-// POST /ocorrencias (morador)
-// REGRA: o mesmo morador nao mantem duas ocorrencias ATIVAS da mesma categoria no mesmo
-// endereco (409). O indice ux_ocorrencia_ativa_duplicada do banco e a ultima barreira
-// caso duas requisicoes cheguem ao mesmo tempo.
-function criar(usuario, corpo) {
+const MENSAGEM_DUPLICADA = 'Você já tem uma ocorrência em aberto dessa categoria nesse endereço';
+
+// Valida e normaliza os campos que o morador informa (usado ao criar e ao editar).
+// Devolve so os campos do corpo; quem e o autor NUNCA vem daqui.
+function validarCampos(corpo) {
   const { categoriaId, titulo, descricao, bairro, endereco } = corpo || {};
 
   const erros = [];
@@ -36,25 +36,31 @@ function criar(usuario, corpo) {
 
   if (!categorias.buscarPorId(categoriaId)) throw new ErroApp(400, 'Categoria inexistente');
 
-  // Normaliza o endereco para a comparacao funcionar ("Rua A,  10" == "rua a, 10").
-  const enderecoNormalizado = endereco.trim().replace(/\s+/g, ' ').toLowerCase();
-  const dados = {
-    autorId: usuario.sub, // vem do TOKEN verificado, nunca do corpo
+  return {
     categoriaId,
     titulo: titulo.trim(),
     descricao: descricao.trim(),
     bairro: bairro.trim(),
-    endereco: enderecoNormalizado,
+    // Normaliza o endereco para a comparacao funcionar ("Rua A,  10" == "rua a, 10").
+    endereco: endereco.trim().replace(/\s+/g, ' ').toLowerCase(),
   };
+}
 
-  const mensagemDuplicada = 'Você já tem uma ocorrência em aberto dessa categoria nesse endereço';
-  if (ocorrencias.existeAtivaDuplicada(dados.autorId, categoriaId, enderecoNormalizado))
-    throw new ErroApp(409, mensagemDuplicada);
+// POST /ocorrencias (morador)
+// REGRA: o mesmo morador nao mantem duas ocorrencias ATIVAS da mesma categoria no mesmo
+// endereco (409). O indice ux_ocorrencia_ativa_duplicada do banco e a ultima barreira
+// caso duas requisicoes cheguem ao mesmo tempo.
+function criar(usuario, corpo) {
+  const campos = validarCampos(corpo);
+  const dados = { ...campos, autorId: usuario.sub }; // autor vem do TOKEN verificado
+
+  if (ocorrencias.existeAtivaDuplicada(dados.autorId, dados.categoriaId, dados.endereco))
+    throw new ErroApp(409, MENSAGEM_DUPLICADA);
 
   try {
     return ocorrencias.buscarPorId(ocorrencias.inserir(dados));
   } catch (e) {
-    if (e.code === 'SQLITE_CONSTRAINT_UNIQUE') throw new ErroApp(409, mensagemDuplicada);
+    if (e.code === 'SQLITE_CONSTRAINT_UNIQUE') throw new ErroApp(409, MENSAGEM_DUPLICADA);
     throw e;
   }
 }
@@ -123,17 +129,44 @@ function historico(usuario, id) {
   return ocorrencias.historico(id);
 }
 
+// Para editar ou remover: so o AUTOR (403) e somente enquanto estiver "aberta" (409).
+// Depois que a prefeitura comecou a analisar, o registro vira historico e nao muda mais.
+function buscarEditavel(usuario, id) {
+  const o = ocorrencias.buscarPorId(id);
+  if (!o) throw new ErroApp(404, 'Ocorrência não encontrada');
+  if (o.autor_id !== usuario.sub) throw new ErroApp(403, 'Só o autor pode alterar esta ocorrência');
+  if (o.status !== 'aberta')
+    throw new ErroApp(409, `Ocorrência ${ROTULO[o.status]} não pode mais ser alterada`);
+  return o;
+}
+
+// PUT /ocorrencias/:id (morador)
+// Tambem confere a duplicata ao mudar categoria ou endereco (ignorando a propria ocorrencia).
+function atualizar(usuario, id, corpo) {
+  buscarEditavel(usuario, id);
+  const dados = validarCampos(corpo);
+
+  if (ocorrencias.existeAtivaDuplicada(usuario.sub, dados.categoriaId, dados.endereco, id))
+    throw new ErroApp(409, MENSAGEM_DUPLICADA);
+
+  try {
+    ocorrencias.atualizar(id, dados);
+  } catch (e) {
+    if (e.code === 'SQLITE_CONSTRAINT_UNIQUE') throw new ErroApp(409, MENSAGEM_DUPLICADA);
+    throw e;
+  }
+  return ocorrencias.buscarPorId(id);
+}
+
+// DELETE /ocorrencias/:id (morador)
+function remover(usuario, id) {
+  buscarEditavel(usuario, id);
+  ocorrencias.remover(id);
+}
+
 // ---------------------------------------------------------------------------
 // PENDENTE: as funcoes abaixo ainda nao foram implementadas (respondem 501).
 // ---------------------------------------------------------------------------
-
-// PUT /ocorrencias/:id (morador)
-// - REGRA: so o autor edita (403) e somente enquanto estiver "aberta" (409)
-function atualizar(_usuario, _id, _corpo) { naoImplementado(); }
-
-// DELETE /ocorrencias/:id (morador)
-// - REGRA: so o autor remove (403) e somente se estiver "aberta" (409)
-function remover(_usuario, _id) { naoImplementado(); }
 
 // GET /relatorios/por-bairro e GET /relatorios/tempo-medio (agente)
 // - AGREGACAO: GROUP BY bairro/status e media de (resolvido_em - criado_em) por categoria,

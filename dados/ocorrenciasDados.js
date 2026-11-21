@@ -38,15 +38,30 @@ function inserir({ autorId, categoriaId, titulo, descricao, bairro, endereco }) 
 }
 
 // Ja existe ocorrencia ATIVA (aberta ou em analise) do mesmo autor, na mesma categoria e endereco?
-function existeAtivaDuplicada(autorId, categoriaId, endereco) {
+// "ignorarId" permite ignorar a propria ocorrencia ao editar (ids comecam em 1).
+function existeAtivaDuplicada(autorId, categoriaId, endereco, ignorarId = 0) {
   return !!db
     .prepare(
       `SELECT 1 FROM ocorrencias
         WHERE autor_id = ? AND categoria_id = ? AND endereco = ?
-          AND status IN ('aberta', 'em_analise')`
+          AND status IN ('aberta', 'em_analise') AND id <> ?`
     )
-    .get(autorId, categoriaId, endereco);
+    .get(autorId, categoriaId, endereco, ignorarId);
 }
+
+function atualizar(id, { categoriaId, titulo, descricao, bairro, endereco }) {
+  db.prepare(
+    `UPDATE ocorrencias
+        SET categoria_id = ?, titulo = ?, descricao = ?, bairro = ?, endereco = ?
+      WHERE id = ?`
+  ).run(categoriaId, titulo, descricao, bairro, endereco, id);
+}
+
+// Remove a ocorrencia e o historico dela juntos (ou nada).
+const remover = db.transaction((id) => {
+  db.prepare('DELETE FROM atualizacoes WHERE ocorrencia_id = ?').run(id);
+  db.prepare('DELETE FROM ocorrencias WHERE id = ?').run(id);
+});
 
 // Muda o status e grava o historico na MESMA transacao: ou tudo, ou nada.
 // O "AND status = ?" garante que ninguem alterou a ocorrencia entre a checagem do
@@ -86,6 +101,9 @@ function historico(ocorrenciaId) {
     .all(ocorrenciaId);
 }
 
-// TODO: atualizar, remover, relatorios (agregacao).
+// TODO: relatorios (agregacao).
 
-module.exports = { buscarPorId, listar, inserir, existeAtivaDuplicada, mudarStatusComHistorico, historico };
+module.exports = {
+  buscarPorId, listar, inserir, existeAtivaDuplicada, atualizar, remover,
+  mudarStatusComHistorico, historico,
+};

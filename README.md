@@ -60,9 +60,9 @@ Todos os dados são fictícios. O seed **apaga e recria** o banco.
 | POST | `/ocorrencias` 🔒 | morador | 201, 400, **409** (duplicada) | ✅ |
 | GET | `/ocorrencias/:id` 🔒 | dono / agente | 200, 400, 403, 404 | ✅ |
 | GET | `/ocorrencias/:id/historico` 🔒 | dono / agente | 200, 400, 403, 404 | ✅ |
-| PUT | `/ocorrencias/:id` 🔒 | morador (autor) | 200, 400, 403, 404, **409** (não está aberta) | 🚧 |
+| PUT | `/ocorrencias/:id` 🔒 | morador (autor) | 200, 400, 403, 404, **409** (não está aberta ou duplicada) | ✅ |
 | PATCH | `/ocorrencias/:id/status` 🔒 | agente | 200, 400, 403, 404, **409** (transição inválida) | ✅ |
-| DELETE | `/ocorrencias/:id` 🔒 | morador (autor) | 204, 403, 404, **409** | 🚧 |
+| DELETE | `/ocorrencias/:id` 🔒 | morador (autor) | 204, 400, 403, 404, **409** (não está aberta) | ✅ |
 | GET | `/relatorios/por-bairro` 🔒 | agente | 200, 403 | 🚧 |
 | GET | `/relatorios/tempo-medio` 🔒 | agente | 200, 403 | 🚧 |
 
@@ -84,7 +84,7 @@ Verificadas no servidor. As marcadas com 🚧 ainda precisam ser implementadas.
 3. ✅ **Sem duplicata ativa:** o mesmo morador não mantém duas ocorrências ativas (`aberta` ou `em_analise`) da mesma categoria no mesmo endereço (409). O endereço é normalizado antes da comparação, o serviço checa e o índice único parcial do banco é a última barreira; resolvida ou rejeitada liberam o endereço.
 4. ✅ **Status só avança:** `aberta → em_analise → resolvida | rejeitada`, e também `aberta → rejeitada` (triagem: fora da competência da prefeitura). Resolvida e rejeitada são finais; qualquer outra transição devolve 409.
 5. ✅ **Justificativa obrigatória:** rejeitar e resolver exigem comentário de pelo menos 5 caracteres (400); para `em_analise` o comentário é opcional.
-6. 🚧 **Só o autor edita ou remove, e só enquanto estiver aberta** (403 / 409).
+6. ✅ **Só o autor edita ou remove, e só enquanto estiver aberta** (403 / 409). Ao editar, a regra de duplicata continua valendo (ignorando a própria ocorrência). Depois que a prefeitura começa a analisar, o registro vira histórico e não muda mais.
 7. ✅ **Histórico atômico:** mudar status grava em `atualizacoes` (quem, de, para, comentário) e preenche `resolvido_em` na mesma transação. O `UPDATE ... WHERE status = ?` impede que duas mudanças simultâneas passem; se a ocorrência mudou no meio do caminho, nada é gravado (409).
 
 ## 7. Arquitetura e segurança
