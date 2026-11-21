@@ -33,6 +33,8 @@ function atualizarTela() {
     usuario.papel === 'agente' ? 'Todas as ocorrências' : 'Minhas ocorrências';
   mostrar($('bloco-morador'), usuario.papel === 'morador');
   mostrar($('bloco-agente'), usuario.papel === 'agente');
+  mostrar($('nav-agente'), usuario.papel === 'agente');
+  mostrarVisao('ocorrencias');
   if (usuario.papel === 'morador') carregarCategorias();
   if (usuario.papel === 'agente') {
     $('filtro-status').value = '';
@@ -52,6 +54,23 @@ $('btn-sair').addEventListener('click', () => {
   mensagem($('aviso-global'), '');
   atualizarTela();
 });
+
+// ---------- secoes do agente (abas) ----------
+const VISOES = ['ocorrencias', 'relatorios'];
+
+function mostrarVisao(nome) {
+  for (const v of VISOES) mostrar($(`visao-${v}`), v === nome);
+  document.querySelectorAll('#nav-agente .aba').forEach((b) =>
+    b.classList.toggle('ativa', b.dataset.visao === nome));
+}
+
+document.querySelectorAll('#nav-agente .aba').forEach((botao) =>
+  botao.addEventListener('click', () => {
+    const nome = botao.dataset.visao;
+    mostrarVisao(nome);
+    if (nome === 'ocorrencias') voltarParaLista(); // fecha o detalhe, se estiver aberto
+    if (nome === 'relatorios') carregarRelatorios();
+  }));
 
 // ---------- login / cadastro ----------
 function trocarAba(login) {
@@ -309,6 +328,51 @@ function avisoOcorrencia(texto, sucesso = false) {
   const p = $('msg-ocorrencia');
   p.className = sucesso ? 'sucesso' : 'erro';
   mensagem(p, texto);
+}
+
+// ---------- relatorios (agente) ----------
+const numeroBR = (n) => Number(n).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+function carregarRelatorios() {
+  let maximo = 1;
+  const porBairro = montarLista($('rel-bairros'), {
+    carregar: async () => {
+      const linhas = await api('/relatorios/por-bairro');
+      maximo = Math.max(1, ...linhas.map((l) => l.total));
+      return linhas;
+    },
+    textoVazio: 'Ainda não há ocorrências para o relatório.',
+    desenhar: (b) => el('div', { class: 'linha' },
+      el('div', { class: 'rel-info' },
+        el('strong', {}, b.bairro),
+        el('div', { class: 'pequeno' },
+          `${b.total} no total · ${b.abertas} aberta(s) · ${b.em_analise} em análise · ` +
+          `${b.resolvidas} resolvida(s) · ${b.rejeitadas} rejeitada(s)`)),
+      el('progress', { max: String(maximo), value: String(b.total), 'aria-label': `${b.total} ocorrências em ${b.bairro}` })),
+  });
+
+  const tempoMedio = montarLista($('rel-tempo'), {
+    carregar: () => api('/relatorios/tempo-medio'),
+    textoVazio: 'Nenhuma categoria cadastrada.',
+    desenhar: (c) => {
+      const acimaDaMedia = c.tempo_medio_dias !== null && c.tempo_medio_dias > c.prazo_dias;
+      const alertas = [];
+      if (acimaDaMedia) alertas.push('média acima do prazo');
+      if (c.resolvidas_fora_do_prazo > 0) alertas.push(`${c.resolvidas_fora_do_prazo} resolvida(s) fora do prazo`);
+      if (c.em_atraso > 0) alertas.push(`${c.em_atraso} em atraso`);
+      return el('div', { class: 'linha' },
+        el('div', { class: 'rel-info' },
+          el('strong', {}, c.categoria),
+          el('div', { class: 'pequeno' },
+            `Prazo de ${c.prazo_dias} dias · ${c.resolvidas} resolvida(s) · ` +
+            `tempo médio: ${c.tempo_medio_dias === null ? 'sem resolvidas' : `${numeroBR(c.tempo_medio_dias)} dias`}`)),
+        el('div', { class: 'acoes' },
+          ...(alertas.length
+            ? alertas.map((a) => el('span', { class: 'selo alerta' }, a))
+            : [el('span', { class: 'selo resolvida' }, 'sem atrasos')])));
+    },
+  });
+  return Promise.all([porBairro, tempoMedio]);
 }
 
 // ---------- editar e remover a propria ocorrencia (morador) ----------

@@ -78,3 +78,9 @@ h3 { font-size: 1rem; margin: 20px 0 8px; }
 .evento .comentario { margin: 4px 0 0; padding: 8px 10px; background: #f7f9fb; border-radius: 6px; font-size: .92rem; }
 
 .acoes { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* Navegacao e relatorios */
+#tela-app > .abas { margin-bottom: 16px; }
+.selo.alerta { background: #fdecea; color: var(--cor-erro); }
+.rel-info { flex: 1 1 220px; }
+progress { width: 160px; height: 14px; accent-color: var(--cor-primaria); }

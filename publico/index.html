@@ -43,6 +43,13 @@
 
     <!-- APLICACAO LOGADA -->
     <section id="tela-app" hidden>
+      <!-- Navegacao do agente -->
+      <nav id="nav-agente" class="abas" aria-label="Seções do painel" hidden>
+        <button type="button" class="aba ativa" data-visao="ocorrencias">Ocorrências</button>
+        <button type="button" class="aba" data-visao="relatorios">Relatórios</button>
+      </nav>
+
+      <div id="visao-ocorrencias">
       <!-- Somente morador -->
       <div id="bloco-morador" class="cartao" hidden>
         <h2 id="titulo-form">Nova ocorrência</h2>
@@ -93,7 +100,22 @@
         <div id="linha-do-tempo" class="lista"></div>
       </div>
 
-      <!-- TODO (agente): relatorios (por bairro, tempo medio) e gestao de categorias. -->
+      </div>
+
+      <!-- Relatorios (agente) -->
+      <div id="visao-relatorios" hidden>
+        <div class="cartao">
+          <h2>Ocorrências por bairro</h2>
+          <div id="rel-bairros" class="lista"></div>
+        </div>
+        <div class="cartao">
+          <h2>Tempo médio de resolução por categoria</h2>
+          <p class="pequeno">Compara a média de dias das ocorrências resolvidas com o prazo da categoria. "Em atraso" são as ainda abertas que já passaram do prazo.</p>
+          <div id="rel-tempo" class="lista"></div>
+        </div>
+      </div>
+
+      <!-- TODO (agente): gestao de categorias. -->
     </section>
   </main>
 
