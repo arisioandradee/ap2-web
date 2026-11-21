@@ -130,6 +130,51 @@ test('login: 20 falhas do mesmo IP (e-mails diferentes) bloqueiam o IP (429)', a
   limitarLogin.reiniciar();
 });
 
+// ----------------------------------------------------------------- gestao de agentes
+const novoAgente = { nome: 'Agente Novo', email: 'novo.agente@prefeitura.test', senha: 'Senha1234' };
+
+test('agentes: so agente acessa (401 sem token, 403 para morador)', async () => {
+  assert.strictEqual((await chamar('GET', '/agentes')).status, 401);
+  const maria = await logar('maria@bairro.test');
+  assert.strictEqual((await chamar('GET', '/agentes', { token: maria })).status, 403);
+  assert.strictEqual((await chamar('POST', '/agentes', { token: maria, corpo: novoAgente })).status, 403);
+});
+
+test('agentes: agente cria outro agente (201) que ja consegue entrar e usar rotas de agente', async () => {
+  const agente = await logar('agente@prefeitura.test');
+  const r = await chamar('POST', '/agentes', {
+    token: agente, corpo: { ...novoAgente, papel: 'morador' }, // o papel do corpo e ignorado
+  });
+  assert.strictEqual(r.status, 201);
+  assert.strictEqual(r.corpo.papel, 'agente');
+  assert.strictEqual(r.corpo.senha_hash, undefined);
+
+  const entrou = await chamar('POST', '/auth/login', { corpo: { email: novoAgente.email, senha: novoAgente.senha } });
+  assert.strictEqual(entrou.status, 200);
+  assert.strictEqual(entrou.corpo.usuario.papel, 'agente');
+  assert.strictEqual((await chamar('GET', '/relatorios/por-bairro', { token: entrou.corpo.token })).status, 200);
+  // senha guardada como hash bcrypt
+  assert.match(db.prepare('SELECT senha_hash FROM usuarios WHERE email = ?').get(novoAgente.email).senha_hash, /^\$2b\$/);
+});
+
+test('agentes: e-mail repetido -> 409; dados invalidos -> 400', async () => {
+  const agente = await logar('agente@prefeitura.test');
+  assert.strictEqual((await chamar('POST', '/agentes', { token: agente, corpo: novoAgente })).status, 409);
+  assert.strictEqual((await chamar('POST', '/agentes', { token: agente, corpo: { ...novoAgente, email: 'x@y.test' , senha: '123' } })).status, 400);
+  assert.strictEqual((await chamar('POST', '/agentes', { token: agente, corpo: {} })).status, 400);
+  // e-mail de um morador tambem nao pode ser reutilizado
+  assert.strictEqual((await chamar('POST', '/agentes', { token: agente, corpo: { ...novoAgente, email: 'maria@bairro.test' } })).status, 409);
+});
+
+test('agentes: a lista traz so agentes e nunca o hash da senha', async () => {
+  const r = await chamar('GET', '/agentes', { token: await logar('agente@prefeitura.test') });
+  assert.strictEqual(r.status, 200);
+  const emails = r.corpo.map((a) => a.email);
+  assert.ok(emails.includes('agente@prefeitura.test') && emails.includes(novoAgente.email));
+  assert.ok(!emails.includes('maria@bairro.test')); // morador nao aparece
+  assert.ok(r.corpo.every((a) => a.senha_hash === undefined && a.id && a.nome));
+});
+
 // ----------------------------------------------------------------- exemplos prontos
 test('categorias: lista para qualquer usuario logado', async () => {
   const r = await chamar('GET', '/categorias', { token: await logar('maria@bairro.test') });

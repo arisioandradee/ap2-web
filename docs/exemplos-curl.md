@@ -76,6 +76,18 @@ curl -s $B/ocorrencias/$ID/historico -H "$(auth $MARIA)" # quem mudou, de/para e
 curl -i -X PUT $B/ocorrencias/$ID -H "$J" -H "$(auth $MARIA)" -d "$NOVA"   # 409: já não está aberta
 ```
 
+## Cadastro de agentes (só agente)
+
+```bash
+curl -i $B/agentes -H "$(auth $MARIA)"                       # 403: morador não acessa
+curl -i -X POST $B/agentes -H "$J" -H "$(auth $AG)" \
+  -d '{"nome":"Paulo Atendente","email":"paulo@prefeitura.test","senha":"Senha1234","papel":"morador"}'
+# 201 com "papel":"agente" (o papel enviado no corpo é ignorado)
+curl -i -X POST $B/agentes -H "$J" -H "$(auth $AG)" \
+  -d '{"nome":"Outro","email":"paulo@prefeitura.test","senha":"Senha1234"}'   # 409: e-mail já cadastrado
+curl -s $B/agentes -H "$(auth $AG)"                          # lista de agentes, sem o hash da senha
+```
+
 ## Paginação
 
 ```bash

@@ -30,6 +30,8 @@ function atualizarTela() {
   cancelarEdicaoCategoria();
   mensagem($('msg-ocorrencia'), '');
   mensagem($('msg-categoria'), '');
+  mensagem($('msg-novo-agente'), '');
+  $('form-agente').reset(); // nunca deixa a senha de um agente anterior no formulario
   $('usuario-nome').textContent = `${usuario.nome} (${usuario.papel})`;
   $('titulo-ocorrencias').textContent =
     usuario.papel === 'agente' ? 'Todas as ocorrências' : 'Minhas ocorrências';
@@ -58,9 +60,9 @@ $('btn-sair').addEventListener('click', () => {
 });
 
 // ---------- secoes do agente (abas) ----------
-const VISOES = ['ocorrencias', 'relatorios', 'categorias'];
+const VISOES = ['ocorrencias', 'relatorios', 'categorias', 'agentes'];
 
-const TITULO_VISAO = { ocorrencias: 'Ocorrências', relatorios: 'Relatórios', categorias: 'Categorias' };
+const TITULO_VISAO = { ocorrencias: 'Ocorrências', relatorios: 'Relatórios', categorias: 'Categorias', agentes: 'Agentes' };
 
 function mostrarVisao(nome) {
   for (const v of VISOES) mostrar($(`visao-${v}`), v === nome);
@@ -79,6 +81,7 @@ document.querySelectorAll('#nav-agente .aba').forEach((botao) =>
     if (nome === 'ocorrencias') voltarParaLista(); // fecha o detalhe, se estiver aberto
     if (nome === 'relatorios') carregarRelatorios();
     if (nome === 'categorias') carregarListaCategorias();
+    if (nome === 'agentes') carregarListaAgentes();
   }));
 
 // ---------- login / cadastro ----------
@@ -426,6 +429,45 @@ function carregarRelatorios() {
   });
   return Promise.all([porBairro, tempoMedio]);
 }
+
+// ---------- gestao de agentes (agente) ----------
+// So um agente logado cria outro agente; o servidor confere o papel pelo token (403 para morador).
+function avisoNovoAgente(texto, sucesso = false) {
+  const p = $('msg-novo-agente');
+  p.className = sucesso ? 'sucesso' : 'erro';
+  mensagem(p, texto);
+}
+
+function carregarListaAgentes() {
+  const meuId = sessao.usuario?.id;
+  return montarLista($('lista-agentes'), {
+    carregar: () => api('/agentes'),
+    textoVazio: 'Nenhum agente cadastrado.',
+    desenhar: (a) => el('div', { class: 'linha' },
+      el('div', { class: 'rel-info' },
+        el('strong', {}, a.id === meuId ? `${a.nome} (você)` : a.nome),
+        el('div', { class: 'pequeno' }, `${a.email} · cadastrado em ${formatarData(a.criado_em)}`))),
+  });
+}
+
+$('form-agente').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  const f = new FormData(ev.target);
+  const botao = $('btn-enviar-agente');
+  botao.disabled = true;
+  try {
+    const criado = await api('/agentes', {
+      metodo: 'POST', corpo: { nome: f.get('nome'), email: f.get('email'), senha: f.get('senha') },
+    });
+    ev.target.reset();
+    avisoNovoAgente(`Agente "${criado.nome}" cadastrado.`, true);
+    await carregarListaAgentes();
+  } catch (e) {
+    avisoNovoAgente(mensagemDeErro(e)); // 400 (campos / senha fraca) ou 409 (e-mail ja usado)
+  } finally {
+    botao.disabled = false;
+  }
+});
 
 // ---------- gestao de categorias (agente) ----------
 // O servidor valida (nome unico, prazo de 1 a 365) e bloqueia a exclusao de categoria

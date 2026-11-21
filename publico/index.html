@@ -58,6 +58,7 @@
         <button type="button" class="aba ativa" data-visao="ocorrencias">Ocorrências</button>
         <button type="button" class="aba" data-visao="relatorios">Relatórios</button>
         <button type="button" class="aba" data-visao="categorias">Categorias</button>
+        <button type="button" class="aba" data-visao="agentes">Agentes</button>
       </nav>
 
       <div id="visao-ocorrencias">
@@ -124,6 +125,28 @@
           <h2>Tempo médio de resolução por categoria</h2>
           <p class="pequeno">Compara a média de dias das ocorrências resolvidas com o prazo da categoria. "Em atraso" são as ainda abertas que já passaram do prazo.</p>
           <div id="rel-tempo" class="lista"></div>
+        </div>
+      </div>
+
+      <!-- Agentes (agente) -->
+      <div id="visao-agentes" hidden>
+        <div class="cartao">
+          <h2>Novo agente da prefeitura</h2>
+          <form id="form-agente" class="grade">
+            <label>Nome <input name="nome" required minlength="2" maxlength="100" autocomplete="off"></label>
+            <label>E-mail <input name="email" type="email" required autocomplete="off"></label>
+            <label>Senha inicial (8+ caracteres, com letra e número)
+              <input name="senha" type="password" required minlength="8" autocomplete="new-password"></label>
+            <div class="acoes">
+              <button type="submit" id="btn-enviar-agente">Cadastrar agente</button>
+            </div>
+          </form>
+          <p class="pequeno">O novo agente entra com este e-mail e esta senha e passa a ver e atender todas as ocorrências. Informe a senha por um canal seguro.</p>
+          <p id="msg-novo-agente" role="alert" hidden></p>
+        </div>
+        <div class="cartao">
+          <h2>Agentes cadastrados</h2>
+          <div id="lista-agentes" class="lista"></div>
         </div>
       </div>
 

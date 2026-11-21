@@ -13,4 +13,11 @@ function inserir({ nome, email, senhaHash, papel }) {
   return Number(r.lastInsertRowid);
 }
 
-module.exports = { buscarPorEmail, inserir };
+// Somente colunas publicas: o hash da senha nunca sai da camada de dados por aqui.
+function listarPorPapel(papel) {
+  return db
+    .prepare('SELECT id, nome, email, criado_em FROM usuarios WHERE papel = ? ORDER BY nome')
+    .all(papel);
+}
+
+module.exports = { buscarPorEmail, inserir, listarPorPapel };
