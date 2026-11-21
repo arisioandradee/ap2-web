@@ -8,6 +8,20 @@ export const ROTULO_STATUS = {
   rejeitada: 'Rejeitada',
 };
 
+export const ROTULO_PAPEL = {
+  morador: 'Morador',
+  agente: 'Agente da prefeitura',
+};
+
+// "Maria da Silva" -> "MS" (primeira e ultima palavra); "Maria" -> "MA"; vazio -> "?"
+export function iniciaisDe(nome) {
+  const palavras = String(nome ?? '').trim().split(/\s+/).filter(Boolean);
+  if (palavras.length === 0) return '?';
+  const primeira = palavras[0];
+  const ultima = palavras.length > 1 ? palavras[palavras.length - 1] : primeira.slice(1) || primeira;
+  return (primeira[0] + ultima[0]).toUpperCase();
+}
+
 export const DIA_MS = 86400000;
 
 // "2026-11-14 10:00:00" -> "14/11/2026" (so a data, como veio do banco)

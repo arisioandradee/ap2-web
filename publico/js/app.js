@@ -1,18 +1,32 @@
 import { api, sessao, mensagemDeErro } from './api.js';
 import { el, mostrar, mensagem, montarLista } from './ui.js';
-import { ROTULO_STATUS, formatarData, formatarDataHora, descreverPrazo, numeroBR } from './formatar.js';
+import {
+  ROTULO_STATUS, ROTULO_PAPEL, iniciaisDe, formatarData, formatarDataHora, descreverPrazo, numeroBR,
+} from './formatar.js';
 import { avaliarSenha } from './senha.js';
 import { desenharTrilhas } from './entrada.js';
 
 const $ = (id) => document.getElementById(id);
 
 // ---------- navegacao entre telas ----------
+// Preenche o avatar, o nome e o papel (barra do topo e painel do usuario).
+function preencherUsuario(u) {
+  const iniciais = iniciaisDe(u.nome);
+  $('usuario-avatar').textContent = iniciais;
+  $('usuario-avatar-grande').textContent = iniciais;
+  $('usuario-nome').textContent = u.nome;
+  $('usuario-nome-curto').textContent = u.nome.trim().split(/\s+/)[0];
+  $('usuario-email').textContent = u.email ?? '';
+  $('usuario-papel').textContent = ROTULO_PAPEL[u.papel] ?? u.papel;
+}
+
 function atualizarTela() {
   const usuario = sessao.token ? sessao.usuario : null;
   mostrar($('tela-auth'), !usuario);
   mostrar($('tela-app'), !!usuario);
-  mostrar($('usuario-barra'), !!usuario);
-  document.body.classList.toggle('tela-entrada', !usuario); // a entrada ocupa a tela inteira, sem a barra do topo
+  document.body.classList.toggle('tela-entrada', !usuario); // a entrada ocupa a tela inteira, sem topo nem menu
+  fecharPainelDoUsuario();
+  fecharGaveta();
   if (!usuario) {
     document.title = tituloDaEntrada();
     esconderSenhas();
@@ -28,15 +42,16 @@ function atualizarTela() {
   cancelarEdicao();
   cancelarEdicaoCategoria();
   mensagem($('msg-ocorrencia'), '');
+  mensagem($('msg-lista'), '');
   mensagem($('msg-categoria'), '');
   mensagem($('msg-novo-agente'), '');
   $('form-agente').reset(); // nunca deixa a senha de um agente anterior no formulario
-  $('usuario-nome').textContent = `${usuario.nome} (${usuario.papel})`;
+  preencherUsuario(usuario);
   $('titulo-ocorrencias').textContent =
     usuario.papel === 'agente' ? 'Todas as ocorrências' : 'Minhas ocorrências';
-  mostrar($('bloco-morador'), usuario.papel === 'morador');
   mostrar($('bloco-agente'), usuario.papel === 'agente');
   mostrar($('nav-agente'), usuario.papel === 'agente');
+  mostrar($('nav-morador'), usuario.papel === 'morador');
   mostrarVisao('ocorrencias');
   if (usuario.papel === 'morador') carregarCategorias();
   if (usuario.papel === 'agente') {
@@ -58,30 +73,111 @@ $('btn-sair').addEventListener('click', () => {
   atualizarTela();
 });
 
-// ---------- secoes do agente (abas) ----------
-const VISOES = ['ocorrencias', 'relatorios', 'categorias', 'agentes'];
+// ---------- menu lateral: secoes, gaveta (celular), recolher e painel do usuario ----------
+const VISOES = ['ocorrencias', 'nova', 'relatorios', 'categorias', 'agentes'];
 
-const TITULO_VISAO = { ocorrencias: 'Ocorrências', relatorios: 'Relatórios', categorias: 'Categorias', agentes: 'Agentes' };
-
-function mostrarVisao(nome) {
-  for (const v of VISOES) mostrar($(`visao-${v}`), v === nome);
-  document.querySelectorAll('#nav-agente .aba').forEach((b) => {
-    const ativa = b.dataset.visao === nome;
-    b.classList.toggle('ativa', ativa);
-    if (ativa) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
-  });
-  document.title = `Zela — ${TITULO_VISAO[nome]}`;
+function tituloDaVisao(nome) {
+  const agente = sessao.usuario?.papel === 'agente';
+  if (nome === 'ocorrencias') return agente ? 'Ocorrências' : 'Minhas ocorrências';
+  if (nome === 'nova') return editandoId !== null ? 'Editar ocorrência' : 'Nova ocorrência';
+  return { relatorios: 'Relatórios', categorias: 'Categorias', agentes: 'Agentes' }[nome];
 }
 
-document.querySelectorAll('#nav-agente .aba').forEach((botao) =>
+// Mostra uma secao, marca o item do menu e atualiza o titulo da barra e da aba do navegador.
+function mostrarVisao(nome) {
+  for (const v of VISOES) mostrar($(`visao-${v}`), v === nome);
+  document.querySelectorAll('.menu-item[data-visao]').forEach((b) => {
+    const ativo = b.dataset.visao === nome;
+    b.classList.toggle('ativo', ativo);
+    if (ativo) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+  });
+  const titulo = tituloDaVisao(nome);
+  $('topo-secao').textContent = titulo;
+  document.title = `Zela — ${titulo}`;
+  if (nome !== 'ocorrencias') mensagem($('msg-lista'), ''); // o aviso da lista nao acompanha outras secoes
+}
+
+// foco no primeiro campo, so em telas com mouse (no celular abriria o teclado sem a pessoa pedir)
+function focarSeMouse(campo) {
+  if (window.matchMedia('(hover: hover)').matches) campo.focus();
+}
+
+// Vai para uma secao pelo menu e carrega o que ela precisa.
+function irPara(nome) {
+  if (nome === 'nova') cancelarEdicao(); // pelo menu e sempre uma ocorrencia nova
+  mostrarVisao(nome);
+  window.scrollTo(0, 0);
+  if (nome === 'ocorrencias') voltarParaLista(); // fecha o detalhe, se estiver aberto
+  if (nome === 'nova') {
+    mensagem($('msg-ocorrencia'), '');
+    carregarCategorias();
+    focarSeMouse($('form-ocorrencia').elements.titulo);
+  }
+  if (nome === 'relatorios') carregarRelatorios();
+  if (nome === 'categorias') carregarListaCategorias();
+  if (nome === 'agentes') carregarListaAgentes();
+}
+
+document.querySelectorAll('.menu-item[data-visao]').forEach((botao) =>
   botao.addEventListener('click', () => {
-    const nome = botao.dataset.visao;
-    mostrarVisao(nome);
-    if (nome === 'ocorrencias') voltarParaLista(); // fecha o detalhe, se estiver aberto
-    if (nome === 'relatorios') carregarRelatorios();
-    if (nome === 'categorias') carregarListaCategorias();
-    if (nome === 'agentes') carregarListaAgentes();
+    irPara(botao.dataset.visao);
+    fecharGaveta();
   }));
+
+// gaveta: no celular o menu abre por cima da tela
+function abrirGaveta() {
+  document.body.classList.add('menu-aberto');
+  $('menu-abrir').setAttribute('aria-expanded', 'true');
+}
+function fecharGaveta() {
+  document.body.classList.remove('menu-aberto');
+  $('menu-abrir').setAttribute('aria-expanded', 'false');
+}
+$('menu-abrir').addEventListener('click', abrirGaveta);
+$('menu-fechar').addEventListener('click', fecharGaveta);
+$('menu-fundo').addEventListener('click', fecharGaveta);
+
+// recolher: no computador o menu vira so icones; a escolha fica guardada neste navegador
+const CHAVE_MENU = 'zela_menu';
+function definirMenuRecolhido(recolhido, guardar = true) {
+  if (recolhido) document.documentElement.dataset.menu = 'recolhido';
+  else delete document.documentElement.dataset.menu;
+  const botao = $('menu-recolher');
+  const texto = recolhido ? 'Expandir menu' : 'Recolher menu';
+  botao.setAttribute('aria-pressed', String(recolhido));
+  botao.title = texto;
+  botao.querySelector('.menu-rotulo').textContent = texto;
+  if (guardar) {
+    try { localStorage.setItem(CHAVE_MENU, recolhido ? 'recolhido' : 'aberto'); } catch { /* sem armazenamento: tudo bem */ }
+  }
+}
+$('menu-recolher').addEventListener('click', () =>
+  definirMenuRecolhido(document.documentElement.dataset.menu !== 'recolhido'));
+try {
+  if (localStorage.getItem(CHAVE_MENU) === 'recolhido') definirMenuRecolhido(true, false);
+} catch { /* sem armazenamento: menu aberto */ }
+
+// painel do usuario (avatar no canto superior direito): nome, e-mail, papel e Sair
+function fecharPainelDoUsuario(devolverFoco = false) {
+  if ($('usuario-painel').hidden) return;
+  $('usuario-painel').hidden = true;
+  $('usuario-botao').setAttribute('aria-expanded', 'false');
+  if (devolverFoco) $('usuario-botao').focus();
+}
+$('usuario-botao').addEventListener('click', () => {
+  const abrir = $('usuario-painel').hidden;
+  $('usuario-painel').hidden = !abrir;
+  $('usuario-botao').setAttribute('aria-expanded', String(abrir));
+  if (abrir) $('btn-sair').focus();
+});
+document.addEventListener('click', (ev) => {
+  if (!ev.target.closest('.usuario')) fecharPainelDoUsuario(); // clique fora fecha
+});
+document.addEventListener('keydown', (ev) => {
+  if (ev.key !== 'Escape') return;
+  fecharPainelDoUsuario(true);
+  fecharGaveta();
+});
 
 // ---------- entrada: login e criar conta ----------
 let modoLogin = true;
@@ -330,7 +426,6 @@ function desenharEvento(h) {
 
 async function abrirDetalhe(id) {
   mostrar($('cartao-lista'), false);
-  mostrar($('bloco-morador'), false);
   mostrar($('bloco-agente'), false);
   mostrar($('bloco-detalhe'), true);
   window.scrollTo(0, 0);
@@ -363,7 +458,6 @@ function voltarParaLista() {
   const papel = sessao.usuario?.papel;
   mostrar($('bloco-detalhe'), false);
   mostrar($('cartao-lista'), true);
-  mostrar($('bloco-morador'), papel === 'morador');
   mostrar($('bloco-agente'), papel === 'agente');
   carregarOcorrencias();
 }
@@ -406,8 +500,16 @@ async function carregarCategorias() {
   }
 }
 
+// Erros do formulario (400, 409 de duplicata...) ficam no proprio formulario.
 function avisoOcorrencia(texto, sucesso = false) {
   const p = $('msg-ocorrencia');
+  p.className = sucesso ? 'sucesso' : 'erro';
+  mensagem(p, texto);
+}
+
+// Resultado de criar, editar e remover aparece em cima da lista (que e para onde a pessoa volta).
+function avisoLista(texto, sucesso = false) {
+  const p = $('msg-lista');
   p.className = sucesso ? 'sucesso' : 'erro';
   mensagem(p, texto);
 }
@@ -600,8 +702,10 @@ function iniciarEdicao(o) {
   f.descricao.value = o.descricao;
   modoEdicao(true);
   mensagem($('msg-ocorrencia'), '');
-  $('bloco-morador').scrollIntoView({ behavior: 'smooth', block: 'start' });
-  f.titulo.focus();
+  mostrar($('bloco-detalhe'), false);
+  mostrarVisao('nova'); // a edicao acontece na secao "Nova ocorrencia", ja com os campos preenchidos
+  window.scrollTo(0, 0);
+  focarSeMouse(f.titulo);
 }
 
 function cancelarEdicao() {
@@ -611,6 +715,7 @@ function cancelarEdicao() {
 $('btn-cancelar-edicao').addEventListener('click', () => {
   cancelarEdicao();
   mensagem($('msg-ocorrencia'), '');
+  irPara('ocorrencias'); // desistiu de editar: volta para a lista
 });
 
 async function removerOcorrencia(o) {
@@ -618,10 +723,10 @@ async function removerOcorrencia(o) {
   try {
     await api(`/ocorrencias/${o.id}`, { metodo: 'DELETE' });
     if (editandoId === o.id) cancelarEdicao();
-    avisoOcorrencia('Ocorrência removida.', true);
+    avisoLista('Ocorrência removida.', true);
     await carregarOcorrencias();
   } catch (e) {
-    avisoOcorrencia(mensagemDeErro(e)); // 403 (nao e sua) ou 409 (ja nao esta aberta)
+    avisoLista(mensagemDeErro(e)); // 403 (nao e sua) ou 409 (ja nao esta aberta)
     await carregarOcorrencias();
   }
 }
@@ -644,7 +749,13 @@ $('form-ocorrencia').addEventListener('submit', async (ev) => {
       },
     });
     cancelarEdicao();
-    avisoOcorrencia(editando ? 'Ocorrência atualizada.' : 'Ocorrência registrada com sucesso.', true);
+    mensagem($('msg-ocorrencia'), '');
+    // depois de salvar, volta para a lista e mostra o resultado la em cima
+    mostrarVisao('ocorrencias');
+    mostrar($('bloco-detalhe'), false);
+    mostrar($('cartao-lista'), true);
+    window.scrollTo(0, 0);
+    avisoLista(editando ? 'Ocorrência atualizada.' : 'Ocorrência registrada com sucesso.', true);
     // a nova ocorrencia aparece no topo (primeira pagina); a editada fica na pagina em que estava
     await carregarOcorrencias(editando ? {} : { pagina: 1 });
   } catch (e) {

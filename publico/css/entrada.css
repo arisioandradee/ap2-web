@@ -4,9 +4,8 @@
    Sem estilo inline: o CSP do servidor so aceita arquivos do proprio site.
    ========================================================================== */
 
-/* Na entrada nao ha barra do topo nem margens: a tela ocupa tudo. */
+/* Na entrada nao ha menu lateral nem margens: a tela ocupa tudo (ver menu.css). */
 body.tela-entrada { background: #fff; }
-body.tela-entrada .topo { display: none; }
 body.tela-entrada main { max-width: none; margin: 0; padding: 0; }
 body.tela-entrada .aviso { margin: 0; border-radius: 0; text-align: center; }
 

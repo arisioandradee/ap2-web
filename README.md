@@ -17,8 +17,10 @@ Sistema web em que **moradores registram problemas do bairro** (buraco, poste ap
 | Quem | Tela |
 |---|---|
 | Todos | **entrar** e **criar conta**, em tela dividida (vitrine do sistema com ondas animadas de um lado, formulário do outro; no celular a vitrine vira uma faixa no topo), com olho para mostrar a senha, requisitos da senha marcados enquanto se digita, botão com "carregando" e avisos de erro do servidor; detalhe da ocorrência com prazo e linha do tempo do histórico |
-| Morador | formulário de nova ocorrência (que também serve para editar); lista das próprias ocorrências com editar e remover enquanto abertas |
-| Agente | abas **Ocorrências** (filtros e mudança de status com comentário), **Relatórios**, **Categorias** (criar, editar e excluir) e **Agentes** (cadastrar e listar) |
+| Morador | menu **Minhas ocorrências** (lista com editar e remover enquanto abertas) e **Nova ocorrência** (o mesmo formulário serve para editar) |
+| Agente | menu **Ocorrências** (filtros e mudança de status com comentário), **Relatórios**, **Categorias** (criar, editar e excluir) e **Agentes** (cadastrar e listar) |
+
+**Navegação da área logada:** barra do topo com a marca, o nome da seção e o **avatar do usuário no canto superior direito** (painel com nome, e-mail, papel e **Sair**); **menu lateral** só com as opções de cada papel, em grupos (agente: Atendimento, Análise e Administração; morador: Ocorrências). No computador o menu pode ser **recolhido** (só ícones; a escolha fica guardada no navegador); no celular ele vira uma **gaveta** aberta pelo botão de menu e fechada ao escolher uma opção, tocar no fundo ou apertar Esc.
 
 O front funciona no celular (layout responsivo), tem foco visível para quem usa o teclado e link "Pular para o conteúdo". A marca em `publico/img/logo.svg` é provisória: para usar a logo oficial, basta substituir esse arquivo (mantendo o nome).
 
@@ -116,7 +118,7 @@ servicos/     regras de negócio (lançam ErroApp com status HTTP)
 dados/        SQL parametrizado + schema.sql
 middlewares/  autenticar (401), exigirPapel (403), tratarErros, seguranca
 publico/      front end (api.js, ui.js, app.js; quatro estados de tela)
-testes/       api.test.js: testes de integração da API (43); front/: testes do front com jsdom (41)
+testes/       api.test.js: testes de integração da API (43); front/: testes do front com jsdom (44)
 docs/         roteiro de curl da demonstração (exemplos-curl.md)
 ```
 
@@ -158,6 +160,7 @@ Veja [`dados/schema.sql`](dados/schema.sql): `usuarios`, `categorias`, `ocorrenc
 | **Limite de tentativas de login por e-mail e por IP**, feito sem biblioteca, em memória | trava a adivinhação de senha; conta só as falhas (401) e trata e-mail inexistente igual ao existente, para não revelar quem tem conta | quem erra 5 vezes a senha de alguém bloqueia aquela conta por 15 minutos (aceito); em memória, reiniciar o servidor zera os contadores, e com vários servidores seria preciso um armazenamento compartilhado (ex.: Redis) |
 | **Datas em UTC no banco**, convertidas para o horário local no front | evita erro de fuso e deixa os relatórios coerentes | |
 | **Fontes do sistema e animação só com CSS** na tela de entrada (sem fontes da internet e sem biblioteca de animação) | o CSP `default-src 'self'` bloqueia fontes e estilos externos, e a demonstração precisa funcionar sem internet; as ondas são SVG gerado em `js/entrada.js` e animado por CSS, e respeitam `prefers-reduced-motion` | as fontes de um serviço externo dariam um visual mais uniforme entre computadores |
+| **Menu lateral só com as opções e usuário no avatar do topo**; "Nova ocorrência" é uma seção própria do morador | cada papel vê só o que pode usar, agrupado por assunto; a conta (nome, papel e Sair) fica sempre no mesmo lugar, no canto superior direito, sem ocupar espaço do menu; separar "Minhas ocorrências" de "Nova ocorrência" deixa clara a navegação do morador | o item ativo vem do que está na tela e o menu é só visual: a permissão de cada seção continua sendo conferida pelo servidor (401/403) |
 | **Testes do front sem navegador**: `ui.js` e `api.js` rodam no `jsdom` (DOM simulado) com `fetch` falso; as contas de prazo e formatação ficam em `formatar.js`, puras | testa de verdade os quatro estados de tela, o token no cabeçalho, o tratamento de 401 e a proteção contra XSS, rodando em segundos e com `npm test` | o fluxo completo na tela (cliques e formulários) foi conferido à mão no navegador; um teste de ponta a ponta exigiria uma ferramenta como o Playwright. O `publico/package.json` (`"type": "module"`) existe só para o Node reconhecer os módulos do front |
 | **Front em HTML, CSS e JS puros (módulos)**, sem framework | o foco é a integração com a API e os quatro estados de tela, com poucas dependências | um framework ajudaria em telas mais complexas |
 | **CSP `default-src 'self'`** e nenhum estilo ou script inline | bloqueia scripts injetados e força o código a ficar em arquivos | |
@@ -173,4 +176,4 @@ Projeto individual.
 
 | Pessoa | Áreas |
 |---|---|
-| **Arisio Soares Andrade Filho** | Todo o projeto: modelagem do banco (`schema.sql`) e dados de demonstração (`seed.js`); organização em camadas; autenticação com bcrypt e JWT, papéis (401/403) e erros centralizados; API de ocorrências (criar, listar, detalhe, histórico, editar, remover e mudar status em transação), de categorias e de relatórios com agregação; front end completo (login, formulário, painel do agente, detalhe com linha do tempo, relatórios, categorias, agentes, paginação, layout responsivo); limite de tentativas de login; 84 testes automatizados (API e front); documentação (README e roteiro de `curl`) |
+| **Arisio Soares Andrade Filho** | Todo o projeto: modelagem do banco (`schema.sql`) e dados de demonstração (`seed.js`); organização em camadas; autenticação com bcrypt e JWT, papéis (401/403) e erros centralizados; API de ocorrências (criar, listar, detalhe, histórico, editar, remover e mudar status em transação), de categorias e de relatórios com agregação; front end completo (login, formulário, painel do agente, detalhe com linha do tempo, relatórios, categorias, agentes, paginação, layout responsivo); limite de tentativas de login; 87 testes automatizados (API e front); documentação (README e roteiro de `curl`) |
