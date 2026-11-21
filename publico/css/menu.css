@@ -165,3 +165,9 @@ body.tela-entrada .app-grade { display: block; min-height: 0; }
 @media (prefers-reduced-motion: reduce) {
   .app-grade, .menu, .menu-fundo, .menu-recolher .ic, .usuario-seta { transition: none; }
 }
+
+/* botoes "fantasma" (menu, avatar, icones): sem a caixa dos botoes comuns */
+.menu-item, .menu-recolher, .menu-icone, .usuario-botao, .usuario-sair { border: 0; box-shadow: none; }
+.menu-item, .menu-recolher, .usuario-sair { justify-content: flex-start; }
+.menu-icone { justify-content: center; }
+.menu-item:active, .menu-recolher:active, .menu-icone:active, .usuario-botao:active, .usuario-sair:active { transform: none; }
