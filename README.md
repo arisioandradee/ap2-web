@@ -10,7 +10,7 @@ Sistema web em que **moradores registram problemas do bairro** (buraco, poste ap
 | Ator | Casos de uso |
 |---|---|
 | **Morador** | criar conta, entrar, registrar ocorrência, ver *suas* ocorrências, editar ou remover a sua enquanto estiver aberta, ver o histórico |
-| **Agente da prefeitura** | entrar, ver *todas* as ocorrências (com filtros por status e bairro), mudar o status com comentário, ver relatórios por bairro e tempo médio de resolução, gerenciar as categorias e seus prazos |
+| **Agente da prefeitura** | entrar, ver *todas* as ocorrências (com filtros por status e bairro), mudar o status com comentário, ver relatórios por bairro e tempo médio de resolução, gerenciar as categorias e seus prazos, cadastrar outros agentes |
 
 **Telas do front end** (`publico/`), todas com os quatro estados de tela (carregando, erro, vazio e dados):
 
@@ -18,7 +18,7 @@ Sistema web em que **moradores registram problemas do bairro** (buraco, poste ap
 |---|---|
 | Todos | login e cadastro; detalhe da ocorrência com prazo e linha do tempo do histórico |
 | Morador | formulário de nova ocorrência (que também serve para editar); lista das próprias ocorrências com editar e remover enquanto abertas |
-| Agente | abas **Ocorrências** (filtros e mudança de status com comentário), **Relatórios** e **Categorias** (criar, editar e excluir) |
+| Agente | abas **Ocorrências** (filtros e mudança de status com comentário), **Relatórios**, **Categorias** (criar, editar e excluir) e **Agentes** (cadastrar e listar) |
 
 O front funciona no celular (layout responsivo), tem foco visível para quem usa o teclado e link "Pular para o conteúdo". A marca em `publico/img/logo.svg` é provisória: para usar a logo oficial, basta substituir esse arquivo (mantendo o nome).
 
@@ -78,6 +78,8 @@ Todos os dados são fictícios. O seed **apaga e recria** o banco.
 | DELETE | `/ocorrencias/:id` 🔒 | morador (autor) | 204, 400, 403, 404, **409** (não está aberta) | ✅ |
 | GET | `/relatorios/por-bairro` 🔒 | agente | 200, 401, 403 | ✅ |
 | GET | `/relatorios/tempo-medio` 🔒 | agente | 200, 401, 403 | ✅ |
+| GET | `/agentes` 🔒 | agente | 200, 401, 403 | ✅ |
+| POST | `/agentes` 🔒 | agente | 201, 400, 401, 403, **409** (e-mail já cadastrado) | ✅ |
 
 A listagem é **paginada** (`pagina` a partir de 1; `limite` de 1 a 50, padrão 10) e responde com o total, para o front montar os controles:
 
@@ -148,7 +150,8 @@ Veja [`dados/schema.sql`](dados/schema.sql): `usuarios`, `categorias`, `ocorrenc
 | **O morador só edita ou remove enquanto aberta** | depois que a prefeitura começa a analisar, o registro vira histórico | permitir editar mudaria o que o agente já analisou |
 | **Categoria com ocorrências não pode ser removida** (409) | preserva o histórico e o relatório de tempo médio | desativar a categoria seria a evolução natural |
 | **Cada categoria tem um prazo de atendimento** (`prazo_dias`) | permite medir "fora do prazo" e "em atraso" nos relatórios | prazos em dias úteis ficam como melhoria |
-| **O papel vem do token**; o autocadastro sempre cria `morador` | o cliente nunca escolhe o próprio papel; agentes são criados pelo seed ou por administração | um painel de administração criaria agentes pela interface |
+| **O papel vem do token**; o autocadastro sempre cria `morador` | o cliente nunca escolhe o próprio papel (o `papel` enviado no corpo é ignorado) | |
+| **Um agente já logado cadastra outros agentes** (`POST /agentes`, só para o papel agente) | o primeiro agente vem do seed e a equipe da prefeitura se expande sem mexer no banco; o endpoint é protegido por token e papel (401/403) e usa a mesma validação e o mesmo bcrypt do cadastro | não há um papel de administrador: qualquer agente cria agentes e não existe desativar ou excluir (evolução natural: papel `admin` e inativação) |
 | **403 (e não 404) para a ocorrência de outro morador** | a resposta explica o motivo e é fácil de demonstrar e testar | 404 esconderia até a existência do `id` (mais privado, menos claro) |
 | **JWT de 1 hora, sem refresh token** | simples e suficiente para o escopo; expirou, volta ao login | access curto + refresh revogável seria o ideal em produção |
 | **Token em `localStorage`** | simples para um front sem framework | cookie `HttpOnly` evita roubo por XSS, mas exigiria proteção contra CSRF; aqui o risco de XSS é reduzido por `textContent` e CSP |
