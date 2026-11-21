@@ -65,7 +65,7 @@ Todos os dados são fictícios. O seed **apaga e recria** o banco.
 | Método | Rota | Papel | Respostas | Situação |
 |---|---|---|---|---|
 | POST | `/auth/cadastro` | público | 201, 400, 409 | ✅ |
-| POST | `/auth/login` | público | 200, 400, 401 | ✅ |
+| POST | `/auth/login` | público | 200, 400, 401, **429** (muitas tentativas) | ✅ |
 | GET | `/categorias` 🔒 | qualquer | 200 | ✅ |
 | GET | `/categorias/:id` 🔒 | qualquer | 200, 400, 404 | ✅ |
 | POST / PUT / DELETE | `/categorias[/:id]` 🔒 | agente | 201/200/204, 400, 403, 404, **409** (nome repetido ou com ocorrências) | ✅ |
@@ -113,6 +113,7 @@ docs/         roteiro de curl da demonstração (exemplos-curl.md)
 ```
 
 - Senhas com **bcrypt**; login com mensagem única e tempo constante (não revela se o e-mail existe).
+- **Limite de tentativas de login:** 5 falhas por e-mail ou 20 por IP em 15 minutos bloqueiam novas tentativas (429 com `Retry-After`); acertar a senha zera o contador do e-mail.
 - **JWT** HS256 com `expiresIn: 1h`, payload mínimo (`sub`, `papel`), segredo em variável de ambiente.
 - Todo SQL é **parametrizado**; fragmentos dinâmicos são fixos no código.
 - Erros centralizados; `500` não vaza detalhes. Cabeçalhos de segurança + CSP.
@@ -145,13 +146,14 @@ Veja [`dados/schema.sql`](dados/schema.sql): `usuarios`, `categorias`, `ocorrenc
 | **403 (e não 404) para a ocorrência de outro morador** | a resposta explica o motivo e é fácil de demonstrar e testar | 404 esconderia até a existência do `id` (mais privado, menos claro) |
 | **JWT de 1 hora, sem refresh token** | simples e suficiente para o escopo; expirou, volta ao login | access curto + refresh revogável seria o ideal em produção |
 | **Token em `localStorage`** | simples para um front sem framework | cookie `HttpOnly` evita roubo por XSS, mas exigiria proteção contra CSRF; aqui o risco de XSS é reduzido por `textContent` e CSP |
+| **Limite de tentativas de login por e-mail e por IP**, feito sem biblioteca, em memória | trava a adivinhação de senha; conta só as falhas (401) e trata e-mail inexistente igual ao existente, para não revelar quem tem conta | quem erra 5 vezes a senha de alguém bloqueia aquela conta por 15 minutos (aceito); em memória, reiniciar o servidor zera os contadores, e com vários servidores seria preciso um armazenamento compartilhado (ex.: Redis) |
 | **Datas em UTC no banco**, convertidas para o horário local no front | evita erro de fuso e deixa os relatórios coerentes | |
 | **Front em HTML, CSS e JS puros (módulos)**, sem framework | o foco é a integração com a API e os quatro estados de tela, com poucas dependências | um framework ajudaria em telas mais complexas |
 | **CSP `default-src 'self'`** e nenhum estilo ou script inline | bloqueia scripts injetados e força o código a ficar em arquivos | |
 | **SQLite** (`better-sqlite3`) | zero configuração, roda 100% local e a API síncrona simplifica as transações | um único escritor por vez; para produção, PostgreSQL |
 | **`.npmrc` com `ignore-scripts=true`** | o teste do zero mostrou que, com o `package-lock.json`, o npm tentava compilar o `better-sqlite3` e falhava sem compilador; os binários prontos já vêm no pacote | remover o `package-lock.json` também resolveria, mas perderia as versões fixas |
 
-**Limitações conhecidas:** sem paginação das listas, sem limite de tentativas de login, só HTTP local (HTTPS apenas na publicação), e nenhuma integração com sistemas reais da prefeitura (é uma prova de conceito).
+**Limitações conhecidas:** sem paginação das listas, só HTTP local (HTTPS apenas na publicação), e nenhuma integração com sistemas reais da prefeitura (é uma prova de conceito).
 
 ## 10. Quem fez o quê
 
