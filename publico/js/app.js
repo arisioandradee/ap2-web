@@ -1,20 +1,8 @@
 import { api, sessao, mensagemDeErro } from './api.js';
 import { el, mostrar, mensagem, montarLista } from './ui.js';
+import { ROTULO_STATUS, formatarData, formatarDataHora, descreverPrazo, numeroBR } from './formatar.js';
 
 const $ = (id) => document.getElementById(id);
-
-const ROTULO_STATUS = {
-  aberta: 'Aberta',
-  em_analise: 'Em análise',
-  resolvida: 'Resolvida',
-  rejeitada: 'Rejeitada',
-};
-
-// "2026-11-14 10:00:00" -> "14/11/2026"
-function formatarData(texto) {
-  const [a, m, d] = texto.slice(0, 10).split('-');
-  return `${d}/${m}/${a}`;
-}
 
 // ---------- navegacao entre telas ----------
 function atualizarTela() {
@@ -268,32 +256,6 @@ function avisoAgente(texto, sucesso = false) {
 }
 
 // ---------- detalhe da ocorrencia e linha do tempo ----------
-const DIA_MS = 86400000;
-
-// O banco guarda "2026-11-14 10:00:00" em UTC; convertemos para o horario local ao exibir.
-const paraData = (texto) => new Date(`${texto.replace(' ', 'T')}Z`);
-const formatarDataHora = (texto) =>
-  paraData(texto).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
-
-// Situacao do prazo da categoria (mesma conta do relatorio de tempo medio).
-function descreverPrazo(o) {
-  const criada = paraData(o.criado_em);
-  if (o.resolvido_em) {
-    const dias = Math.max(0, Math.round((paraData(o.resolvido_em) - criada) / DIA_MS));
-    if (o.status === 'rejeitada') return { texto: `Rejeitada após ${dias} dia(s).`, classe: '' };
-    const dentro = dias <= o.prazo_dias;
-    return {
-      texto: `Resolvida em ${dias} dia(s); prazo da categoria: ${o.prazo_dias} dias (${dentro ? 'dentro do prazo' : 'fora do prazo'}).`,
-      classe: dentro ? 'ok' : 'atrasada',
-    };
-  }
-  const dias = Math.floor((Date.now() - criada) / DIA_MS);
-  const restam = o.prazo_dias - dias;
-  return restam >= 0
-    ? { texto: `Prazo de ${o.prazo_dias} dias: ${dias} decorrido(s), restam ${restam}.`, classe: '' }
-    : { texto: `Em atraso: ${dias} dias decorridos (prazo de ${o.prazo_dias}).`, classe: 'atrasada' };
-}
-
 function desenharEvento(h) {
   return el('div', { class: 'evento' },
     el('strong', {}, `${ROTULO_STATUS[h.status_anterior]} → ${ROTULO_STATUS[h.status_novo]}`),
@@ -386,8 +348,6 @@ function avisoOcorrencia(texto, sucesso = false) {
 }
 
 // ---------- relatorios (agente) ----------
-const numeroBR = (n) => Number(n).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-
 function carregarRelatorios() {
   let maximo = 1;
   const porBairro = montarLista($('rel-bairros'), {
