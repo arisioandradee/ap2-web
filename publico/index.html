@@ -43,12 +43,27 @@
 
     <!-- APLICACAO LOGADA -->
     <section id="tela-app" hidden>
+      <!-- Somente morador -->
+      <div id="bloco-morador" class="cartao" hidden>
+        <h2>Nova ocorrência</h2>
+        <form id="form-ocorrencia" class="grade">
+          <label>Categoria <select name="categoriaId" id="sel-categoria" required></select></label>
+          <label>Título <input name="titulo" required minlength="5" maxlength="100" placeholder="Ex.: Buraco grande na rua"></label>
+          <label>Bairro <input name="bairro" required minlength="2" maxlength="60"></label>
+          <label>Endereço <input name="endereco" required minlength="5" maxlength="150" placeholder="Rua, número"></label>
+          <label class="larga">Descrição
+            <textarea name="descricao" required minlength="10" maxlength="1000" rows="3"
+              placeholder="Descreva o problema com detalhes"></textarea></label>
+          <button type="submit">Registrar ocorrência</button>
+        </form>
+        <p id="msg-ocorrencia" role="alert" hidden></p>
+      </div>
+
       <div class="cartao">
         <h2 id="titulo-ocorrencias">Ocorrências</h2>
         <div id="lista-ocorrencias" class="lista"></div>
       </div>
 
-      <!-- TODO (morador): formulario "Nova ocorrencia" (POST /ocorrencias). -->
       <!-- TODO (agente): mudar status com comentario e relatorios (por bairro, tempo medio). -->
     </section>
   </main>

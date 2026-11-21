@@ -51,3 +51,7 @@ input[name="placa"] { text-transform: uppercase; }
 .selo.em_analise { background: #fdf0c8; }
 .selo.resolvida { background: #d6f0e0; color: var(--cor-ok); }
 .selo.rejeitada { background: #f6dcdc; color: var(--cor-erro); }
+
+textarea { padding: 8px; border: 1px solid var(--cor-borda); border-radius: 6px; font: inherit; resize: vertical; }
+.larga { grid-column: 1 / -1; }
+.sucesso { color: var(--cor-ok); margin: 8px 0 0; }
