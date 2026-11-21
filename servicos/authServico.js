@@ -16,7 +16,8 @@ function segredo() {
   return process.env.JWT_SECRET;
 }
 
-async function cadastrar({ nome, email, senha }) {
+// Validacao e criacao compartilhadas. O PAPEL e decidido por quem chama (nunca vem do corpo).
+async function criarUsuario({ nome, email, senha } = {}, papel) {
   const erros = [];
   if (typeof nome !== 'string' || nome.trim().length < 2 || nome.trim().length > 100)
     erros.push('nome deve ter de 2 a 100 caracteres');
@@ -30,11 +31,23 @@ async function cadastrar({ nome, email, senha }) {
   if (usuarios.buscarPorEmail(emailNormalizado)) throw new ErroApp(409, 'E-mail já cadastrado');
 
   const senhaHash = await bcrypt.hash(senha, CUSTO_HASH);
-  // O papel NUNCA vem do corpo da requisicao: autocadastro = sempre "morador".
-  // Agentes da prefeitura sao criados pelo seed/administrador.
-  const id = usuarios.inserir({ nome: nome.trim(), email: emailNormalizado, senhaHash, papel: 'morador' });
-  return { id, nome: nome.trim(), email: emailNormalizado, papel: 'morador' };
+  try {
+    const id = usuarios.inserir({ nome: nome.trim(), email: emailNormalizado, senhaHash, papel });
+    return { id, nome: nome.trim(), email: emailNormalizado, papel };
+  } catch (e) {
+    if (e.code === 'SQLITE_CONSTRAINT_UNIQUE') throw new ErroApp(409, 'E-mail já cadastrado'); // corrida
+    throw e;
+  }
 }
+
+// Autocadastro publico: sempre "morador", mesmo que o corpo envie outro papel.
+const cadastrar = (dados) => criarUsuario(dados, 'morador');
+
+// Rota exclusiva de agente (exigirPapel): so um agente ja logado cria outro agente.
+const cadastrarAgente = (dados) => criarUsuario(dados, 'agente');
+
+// Lista de agentes para a tela de gestao (nunca inclui o hash da senha).
+const listarAgentes = () => usuarios.listarPorPapel('agente');
 
 async function login({ email, senha }) {
   if (typeof email !== 'string' || typeof senha !== 'string')
@@ -60,4 +73,4 @@ function verificarToken(token) {
   return jwt.verify(token, segredo(), { algorithms: ['HS256'] });
 }
 
-module.exports = { cadastrar, login, verificarToken };
+module.exports = { cadastrar, cadastrarAgente, listarAgentes, login, verificarToken };

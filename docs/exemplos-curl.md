@@ -26,6 +26,20 @@ auth() { echo "Authorization: Bearer $1"; }
 | `curl -i $B/relatorios/por-bairro -H "$(auth $MARIA)"` | **403** (morador numa rota de agente) |
 | `curl -i -X POST $B/auth/login -H "$J" -d '{"email":"maria@bairro.test","senha":"errada123"}'` | **401** (mensagem única, não revela se o e-mail existe) |
 
+### Limite de tentativas de login (429)
+
+```bash
+# 6 tentativas erradas seguidas para o mesmo e-mail: as 5 primeiras dão 401, a 6a dá 429
+for i in 1 2 3 4 5 6; do
+  curl -s -o /dev/null -w "$i -> %{http_code}\n" -X POST $B/auth/login -H "$J" \
+    -d '{"email":"joao@bairro.test","senha":"errada123"}'
+done
+# agora até a senha CERTA é recusada, com o tempo de espera no cabeçalho Retry-After
+curl -i -X POST $B/auth/login -H "$J" -d '{"email":"joao@bairro.test","senha":"Senha123"}'   # 429
+```
+
+> O bloqueio dura 15 minutos e fica na memória do servidor: para repetir o roteiro, reinicie o servidor (`npm start`).
+
 ## A regra principal: ocorrência duplicada (409)
 
 ```bash
@@ -60,6 +74,27 @@ S '{"status":"em_analise"}'                              # 409: resolvida é fin
 
 curl -s $B/ocorrencias/$ID/historico -H "$(auth $MARIA)" # quem mudou, de/para e comentário
 curl -i -X PUT $B/ocorrencias/$ID -H "$J" -H "$(auth $MARIA)" -d "$NOVA"   # 409: já não está aberta
+```
+
+## Cadastro de agentes (só agente)
+
+```bash
+curl -i $B/agentes -H "$(auth $MARIA)"                       # 403: morador não acessa
+curl -i -X POST $B/agentes -H "$J" -H "$(auth $AG)" \
+  -d '{"nome":"Paulo Atendente","email":"paulo@prefeitura.test","senha":"Senha1234","papel":"morador"}'
+# 201 com "papel":"agente" (o papel enviado no corpo é ignorado)
+curl -i -X POST $B/agentes -H "$J" -H "$(auth $AG)" \
+  -d '{"nome":"Outro","email":"paulo@prefeitura.test","senha":"Senha1234"}'   # 409: e-mail já cadastrado
+curl -s $B/agentes -H "$(auth $AG)"                          # lista de agentes, sem o hash da senha
+```
+
+## Paginação
+
+```bash
+curl -s "$B/ocorrencias?limite=2&pagina=1" -H "$(auth $AG)"   # { "itens": [2 registros], "total": 5, "pagina": 1, "limite": 2, "totalPaginas": 3 }
+curl -s "$B/ocorrencias?limite=2&pagina=3" -H "$(auth $AG)"   # última página, com 1 registro
+curl -i "$B/ocorrencias?limite=999" -H "$(auth $AG)"          # 400: limite deve ser inteiro entre 1 e 50
+curl -s "$B/ocorrencias?status=rejeitada" -H "$(auth $AG)"    # o total respeita o filtro
 ```
 
 ## Relatórios (agregação) e categorias

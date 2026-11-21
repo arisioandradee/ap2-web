@@ -166,3 +166,7 @@ progress { width: 160px; height: 14px; accent-color: var(--cor-primaria); }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
 }
+
+/* Paginacao */
+.paginacao { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 14px; }
+@media (max-width: 640px) { .paginacao button { flex: 1 1 40%; } .paginacao span { order: -1; width: 100%; text-align: center; } }

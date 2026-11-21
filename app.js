@@ -8,6 +8,7 @@ const authRotas = require('./rotas/authRotas');
 const categoriasRotas = require('./rotas/categoriasRotas');
 const ocorrenciasRotas = require('./rotas/ocorrenciasRotas');
 const relatoriosRotas = require('./rotas/relatoriosRotas');
+const agentesRotas = require('./rotas/agentesRotas');
 
 const app = express();
 app.disable('x-powered-by');
@@ -19,6 +20,7 @@ app.use('/auth', authRotas);
 app.use('/categorias', categoriasRotas);
 app.use('/ocorrencias', ocorrenciasRotas);
 app.use('/relatorios', relatoriosRotas);
+app.use('/agentes', agentesRotas);
 
 app.use((_req, res) => res.status(404).json({ erro: 'Rota não encontrada' }));
 app.use(tratarErros);

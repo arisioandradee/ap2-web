@@ -1,20 +1,8 @@
 import { api, sessao, mensagemDeErro } from './api.js';
 import { el, mostrar, mensagem, montarLista } from './ui.js';
+import { ROTULO_STATUS, formatarData, formatarDataHora, descreverPrazo, numeroBR } from './formatar.js';
 
 const $ = (id) => document.getElementById(id);
-
-const ROTULO_STATUS = {
-  aberta: 'Aberta',
-  em_analise: 'Em análise',
-  resolvida: 'Resolvida',
-  rejeitada: 'Rejeitada',
-};
-
-// "2026-11-14 10:00:00" -> "14/11/2026"
-function formatarData(texto) {
-  const [a, m, d] = texto.slice(0, 10).split('-');
-  return `${d}/${m}/${a}`;
-}
 
 // ---------- navegacao entre telas ----------
 function atualizarTela() {
@@ -30,6 +18,8 @@ function atualizarTela() {
   cancelarEdicaoCategoria();
   mensagem($('msg-ocorrencia'), '');
   mensagem($('msg-categoria'), '');
+  mensagem($('msg-novo-agente'), '');
+  $('form-agente').reset(); // nunca deixa a senha de um agente anterior no formulario
   $('usuario-nome').textContent = `${usuario.nome} (${usuario.papel})`;
   $('titulo-ocorrencias').textContent =
     usuario.papel === 'agente' ? 'Todas as ocorrências' : 'Minhas ocorrências';
@@ -43,7 +33,7 @@ function atualizarTela() {
     mensagem($('msg-agente'), '');
     carregarBairros();
   }
-  carregarOcorrencias();
+  carregarOcorrencias({ pagina: 1 });
 }
 
 document.addEventListener('sessao-expirada', () => {
@@ -58,9 +48,9 @@ $('btn-sair').addEventListener('click', () => {
 });
 
 // ---------- secoes do agente (abas) ----------
-const VISOES = ['ocorrencias', 'relatorios', 'categorias'];
+const VISOES = ['ocorrencias', 'relatorios', 'categorias', 'agentes'];
 
-const TITULO_VISAO = { ocorrencias: 'Ocorrências', relatorios: 'Relatórios', categorias: 'Categorias' };
+const TITULO_VISAO = { ocorrencias: 'Ocorrências', relatorios: 'Relatórios', categorias: 'Categorias', agentes: 'Agentes' };
 
 function mostrarVisao(nome) {
   for (const v of VISOES) mostrar($(`visao-${v}`), v === nome);
@@ -79,6 +69,7 @@ document.querySelectorAll('#nav-agente .aba').forEach((botao) =>
     if (nome === 'ocorrencias') voltarParaLista(); // fecha o detalhe, se estiver aberto
     if (nome === 'relatorios') carregarRelatorios();
     if (nome === 'categorias') carregarListaCategorias();
+    if (nome === 'agentes') carregarListaAgentes();
   }));
 
 // ---------- login / cadastro ----------
@@ -136,20 +127,59 @@ const ACOES_AGENTE = {
 };
 const COMENTARIO_OBRIGATORIO = ['resolvida', 'rejeitada'];
 
-function carregarOcorrencias() {
+const POR_PAGINA = 5;
+let paginaAtual = 1;
+
+// Carrega uma pagina da lista (a paginacao e feita no servidor). Sem argumento, recarrega a
+// pagina em que o usuario esta; filtros e novos registros pedem { pagina: 1 }.
+function carregarOcorrencias({ pagina = paginaAtual } = {}) {
   const agente = sessao.usuario?.papel === 'agente';
-  const filtros = new URLSearchParams();
+  const filtros = new URLSearchParams({ limite: String(POR_PAGINA) });
   if (agente && $('filtro-status').value) filtros.set('status', $('filtro-status').value);
   if (agente && $('filtro-bairro').value) filtros.set('bairro', $('filtro-bairro').value);
-  const consulta = filtros.toString() ? `?${filtros}` : '';
-  const filtrado = consulta !== '';
+  const filtrado = filtros.has('status') || filtros.has('bairro');
+  let resposta = null;
 
-  return montarLista($('lista-ocorrencias'), {
-    carregar: () => api(`/ocorrencias${consulta}`),
+  const lista = montarLista($('lista-ocorrencias'), {
+    carregar: async () => {
+      filtros.set('pagina', String(pagina));
+      let r = await api(`/ocorrencias?${filtros}`);
+      if (r.itens.length === 0 && r.total > 0 && r.pagina > r.totalPaginas) {
+        // a pagina deixou de existir (ex.: o ultimo item dela foi removido): vai para a ultima
+        filtros.set('pagina', String(r.totalPaginas));
+        r = await api(`/ocorrencias?${filtros}`);
+      }
+      resposta = r;
+      paginaAtual = r.pagina;
+      return r.itens;
+    },
     textoVazio: !agente ? 'Você ainda não registrou ocorrências.'
       : filtrado ? 'Nenhuma ocorrência com esses filtros.' : 'Nenhuma ocorrência registrada.',
     desenhar: (o) => desenharOcorrencia(o, agente),
   });
+  return lista.then(() => desenharPaginacao(resposta));
+}
+
+// Controles "Anterior | Pagina X de Y | Proxima". So aparecem quando ha mais de uma pagina.
+function desenharPaginacao(r) {
+  const nav = $('paginacao');
+  if (!r || r.totalPaginas <= 1) {
+    nav.replaceChildren();
+    mostrar(nav, false);
+    return;
+  }
+  nav.replaceChildren(
+    el('button', {
+      type: 'button', class: 'secundario pequeno-btn', disabled: r.pagina <= 1 ? '' : null,
+      onclick: () => carregarOcorrencias({ pagina: r.pagina - 1 }),
+    }, '← Anterior'),
+    el('span', { class: 'pequeno', 'aria-live': 'polite' },
+      `Página ${r.pagina} de ${r.totalPaginas} · ${r.total} ocorrência(s)`),
+    el('button', {
+      type: 'button', class: 'secundario pequeno-btn', disabled: r.pagina >= r.totalPaginas ? '' : null,
+      onclick: () => carregarOcorrencias({ pagina: r.pagina + 1 }),
+    }, 'Próxima →'));
+  mostrar(nav, true);
 }
 
 function desenharOcorrencia(o, agente) {
@@ -226,32 +256,6 @@ function avisoAgente(texto, sucesso = false) {
 }
 
 // ---------- detalhe da ocorrencia e linha do tempo ----------
-const DIA_MS = 86400000;
-
-// O banco guarda "2026-11-14 10:00:00" em UTC; convertemos para o horario local ao exibir.
-const paraData = (texto) => new Date(`${texto.replace(' ', 'T')}Z`);
-const formatarDataHora = (texto) =>
-  paraData(texto).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
-
-// Situacao do prazo da categoria (mesma conta do relatorio de tempo medio).
-function descreverPrazo(o) {
-  const criada = paraData(o.criado_em);
-  if (o.resolvido_em) {
-    const dias = Math.max(0, Math.round((paraData(o.resolvido_em) - criada) / DIA_MS));
-    if (o.status === 'rejeitada') return { texto: `Rejeitada após ${dias} dia(s).`, classe: '' };
-    const dentro = dias <= o.prazo_dias;
-    return {
-      texto: `Resolvida em ${dias} dia(s); prazo da categoria: ${o.prazo_dias} dias (${dentro ? 'dentro do prazo' : 'fora do prazo'}).`,
-      classe: dentro ? 'ok' : 'atrasada',
-    };
-  }
-  const dias = Math.floor((Date.now() - criada) / DIA_MS);
-  const restam = o.prazo_dias - dias;
-  return restam >= 0
-    ? { texto: `Prazo de ${o.prazo_dias} dias: ${dias} decorrido(s), restam ${restam}.`, classe: '' }
-    : { texto: `Em atraso: ${dias} dias decorridos (prazo de ${o.prazo_dias}).`, classe: 'atrasada' };
-}
-
 function desenharEvento(h) {
   return el('div', { class: 'evento' },
     el('strong', {}, `${ROTULO_STATUS[h.status_anterior]} → ${ROTULO_STATUS[h.status_novo]}`),
@@ -315,13 +319,14 @@ async function carregarBairros() {
   }
 }
 
-$('filtro-status').addEventListener('change', carregarOcorrencias);
-$('filtro-bairro').addEventListener('change', carregarOcorrencias);
+// Mudou o filtro: volta para a primeira pagina.
+$('filtro-status').addEventListener('change', () => carregarOcorrencias({ pagina: 1 }));
+$('filtro-bairro').addEventListener('change', () => carregarOcorrencias({ pagina: 1 }));
 $('form-filtros').addEventListener('submit', (ev) => ev.preventDefault());
 $('btn-limpar-filtros').addEventListener('click', () => {
   $('filtro-status').value = '';
   $('filtro-bairro').value = '';
-  carregarOcorrencias();
+  carregarOcorrencias({ pagina: 1 });
 });
 
 // ---------- nova ocorrencia (morador) ----------
@@ -343,8 +348,6 @@ function avisoOcorrencia(texto, sucesso = false) {
 }
 
 // ---------- relatorios (agente) ----------
-const numeroBR = (n) => Number(n).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-
 function carregarRelatorios() {
   let maximo = 1;
   const porBairro = montarLista($('rel-bairros'), {
@@ -386,6 +389,45 @@ function carregarRelatorios() {
   });
   return Promise.all([porBairro, tempoMedio]);
 }
+
+// ---------- gestao de agentes (agente) ----------
+// So um agente logado cria outro agente; o servidor confere o papel pelo token (403 para morador).
+function avisoNovoAgente(texto, sucesso = false) {
+  const p = $('msg-novo-agente');
+  p.className = sucesso ? 'sucesso' : 'erro';
+  mensagem(p, texto);
+}
+
+function carregarListaAgentes() {
+  const meuId = sessao.usuario?.id;
+  return montarLista($('lista-agentes'), {
+    carregar: () => api('/agentes'),
+    textoVazio: 'Nenhum agente cadastrado.',
+    desenhar: (a) => el('div', { class: 'linha' },
+      el('div', { class: 'rel-info' },
+        el('strong', {}, a.id === meuId ? `${a.nome} (você)` : a.nome),
+        el('div', { class: 'pequeno' }, `${a.email} · cadastrado em ${formatarData(a.criado_em)}`))),
+  });
+}
+
+$('form-agente').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  const f = new FormData(ev.target);
+  const botao = $('btn-enviar-agente');
+  botao.disabled = true;
+  try {
+    const criado = await api('/agentes', {
+      metodo: 'POST', corpo: { nome: f.get('nome'), email: f.get('email'), senha: f.get('senha') },
+    });
+    ev.target.reset();
+    avisoNovoAgente(`Agente "${criado.nome}" cadastrado.`, true);
+    await carregarListaAgentes();
+  } catch (e) {
+    avisoNovoAgente(mensagemDeErro(e)); // 400 (campos / senha fraca) ou 409 (e-mail ja usado)
+  } finally {
+    botao.disabled = false;
+  }
+});
 
 // ---------- gestao de categorias (agente) ----------
 // O servidor valida (nome unico, prazo de 1 a 365) e bloqueia a exclusao de categoria
@@ -538,7 +580,8 @@ $('form-ocorrencia').addEventListener('submit', async (ev) => {
     });
     cancelarEdicao();
     avisoOcorrencia(editando ? 'Ocorrência atualizada.' : 'Ocorrência registrada com sucesso.', true);
-    await carregarOcorrencias();
+    // a nova ocorrencia aparece no topo (primeira pagina); a editada fica na pagina em que estava
+    await carregarOcorrencias(editando ? {} : { pagina: 1 });
   } catch (e) {
     // 400: detalhes dos campos; 403/409: sem permissao, nao esta mais aberta ou duplicada.
     // O texto vem do servidor.
