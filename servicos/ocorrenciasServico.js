@@ -59,6 +59,51 @@ function criar(usuario, corpo) {
   }
 }
 
+// Transicoes permitidas. O status so avanca; resolvida e rejeitada sao finais.
+const TRANSICOES = {
+  aberta: ['em_analise', 'rejeitada'],
+  em_analise: ['resolvida', 'rejeitada'],
+  resolvida: [],
+  rejeitada: [],
+};
+const FINAIS = ['resolvida', 'rejeitada'];
+const ROTULO = { aberta: 'aberta', em_analise: 'em análise', resolvida: 'resolvida', rejeitada: 'rejeitada' };
+
+// PATCH /ocorrencias/:id/status (agente)
+// REGRA 1: o status so avanca (409 para qualquer transicao fora de TRANSICOES).
+// REGRA 2: resolver ou rejeitar exige comentario de resposta/justificativa (400).
+// REGRA 3: a mudanca e o registro no historico acontecem na MESMA transacao.
+function mudarStatus(usuario, id, corpo) {
+  const { status, comentario } = corpo || {};
+  const texto = typeof comentario === 'string' ? comentario.trim() : '';
+
+  const erros = [];
+  if (!STATUS.includes(status)) erros.push(`status deve ser um de: ${STATUS.join(', ')}`);
+  if (comentario != null && typeof comentario !== 'string') erros.push('comentario deve ser texto');
+  if (texto.length > 500) erros.push('comentario deve ter até 500 caracteres');
+  if (FINAIS.includes(status) && texto.length < 5)
+    erros.push('comentario (mínimo de 5 caracteres) é obrigatório para resolver ou rejeitar');
+  if (erros.length) throw new ErroApp(400, 'Dados inválidos', erros);
+
+  const atual = ocorrencias.buscarPorId(id);
+  if (!atual) throw new ErroApp(404, 'Ocorrência não encontrada');
+
+  if (!TRANSICOES[atual.status].includes(status))
+    throw new ErroApp(409, `Não é possível mudar de ${ROTULO[atual.status]} para ${ROTULO[status]}`);
+
+  const gravou = ocorrencias.mudarStatusComHistorico({
+    id,
+    agenteId: usuario.sub, // quem mudou vem do TOKEN
+    statusAnterior: atual.status,
+    statusNovo: status,
+    comentario: texto || null,
+    finalizada: FINAIS.includes(status),
+  });
+  if (!gravou) throw new ErroApp(409, 'A ocorrência foi alterada por outra pessoa. Atualize e tente de novo');
+
+  return ocorrencias.buscarPorId(id);
+}
+
 // ---------------------------------------------------------------------------
 // PENDENTE: as funcoes abaixo ainda nao foram implementadas (respondem 501).
 // ---------------------------------------------------------------------------
@@ -66,13 +111,6 @@ function criar(usuario, corpo) {
 // PUT /ocorrencias/:id (morador)
 // - REGRA: so o autor edita (403) e somente enquanto estiver "aberta" (409)
 function atualizar(_usuario, _id, _corpo) { naoImplementado(); }
-
-// PATCH /ocorrencias/:id/status (agente)
-// - REGRA: o status so avanca: aberta -> em_analise -> resolvida | rejeitada;
-//   resolvida e rejeitada sao finais (409 para qualquer outra transicao)
-// - REGRA: rejeitar exige comentario/justificativa (400); resolver exige comentario de resposta
-// - gravar em "atualizacoes" e preencher resolvido_em, tudo em UMA transacao
-function mudarStatus(_usuario, _id, _corpo) { naoImplementado(); }
 
 // DELETE /ocorrencias/:id (morador)
 // - REGRA: so o autor remove (403) e somente se estiver "aberta" (409)
