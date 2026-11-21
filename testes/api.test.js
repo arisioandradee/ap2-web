@@ -229,6 +229,60 @@ test('paginacao: o total respeita os filtros e o escopo do morador', async () =>
   assert.ok(maria.itens.every((o) => o.autor_nome === 'Maria Moradora')); // nunca vaza as de outros
 });
 
+// ----------------------------------------------------------------- resumo e serie (graficos)
+// Seed: 1 aberta, 2 em_analise, 3 aberta, 4 resolvida (4 dias), 5 rejeitada. Maria (2): ocorrencias 1, 2 e 5.
+test('resumo: o agente ve os numeros de todos, com todos os status', async () => {
+  const r = await chamar('GET', '/ocorrencias/resumo', { token: await logar('agente@prefeitura.test') });
+  assert.strictEqual(r.status, 200);
+  assert.deepStrictEqual(r.corpo.porStatus, { aberta: 2, em_analise: 1, resolvida: 1, rejeitada: 1 });
+  assert.strictEqual(r.corpo.total, 5);
+  assert.strictEqual(r.corpo.tempoMedioDias, 4);
+  assert.strictEqual(r.corpo.emAtraso, 0);
+  const porCategoria = Object.fromEntries(r.corpo.porCategoria.map((c) => [c.categoria, c.total]));
+  assert.strictEqual(porCategoria['Buraco na via'], 1);
+  assert.strictEqual(r.corpo.porCategoria.reduce((s, c) => s + c.total, 0), 5); // LEFT JOIN: soma bate com o total
+});
+
+test('resumo: o morador ve so os numeros dele (escopo vem do token)', async () => {
+  const maria = (await chamar('GET', '/ocorrencias/resumo', { token: await logar('maria@bairro.test') })).corpo;
+  assert.deepStrictEqual(maria.porStatus, { aberta: 1, em_analise: 1, resolvida: 0, rejeitada: 1 });
+  assert.strictEqual(maria.total, 3);
+  assert.strictEqual(maria.tempoMedioDias, null); // nenhuma resolvida: nao inventa media
+  const joao = (await chamar('GET', '/ocorrencias/resumo', { token: await logar('joao@bairro.test') })).corpo;
+  assert.strictEqual(joao.total, 2);
+  assert.strictEqual(joao.tempoMedioDias, 4);
+  assert.ok(joao.porCategoria.every((c) => c.total <= 1)); // so as categorias das dele
+});
+
+test('resumo e serie: exigem login (401)', async () => {
+  assert.strictEqual((await chamar('GET', '/ocorrencias/resumo')).status, 401);
+  assert.strictEqual((await chamar('GET', '/ocorrencias/serie')).status, 401);
+});
+
+test('serie: um item por dia (padrao 30), dias sem movimento zerados, soma bate com o resumo', async () => {
+  const agente = await logar('agente@prefeitura.test');
+  const r = await chamar('GET', '/ocorrencias/serie', { token: agente });
+  assert.strictEqual(r.status, 200);
+  assert.strictEqual(r.corpo.length, 30);
+  const hoje = new Date().toISOString().slice(0, 10);
+  assert.strictEqual(r.corpo.at(-1).dia, hoje);                         // termina hoje
+  assert.deepStrictEqual(r.corpo.map((d) => d.dia), [...r.corpo.map((d) => d.dia)].sort()); // em ordem
+  assert.strictEqual(r.corpo.reduce((s, d) => s + d.criadas, 0), 5);    // as 5 do seed foram criadas nos ultimos 30 dias
+  assert.strictEqual(r.corpo.reduce((s, d) => s + d.resolvidas, 0), 1); // so a 4 foi resolvida
+  assert.ok(r.corpo.some((d) => d.criadas === 0 && d.resolvidas === 0)); // ha dias vazios
+});
+
+test('serie: parametro dias e o escopo do morador', async () => {
+  const agente = await logar('agente@prefeitura.test');
+  assert.strictEqual((await chamar('GET', '/ocorrencias/serie?dias=7', { token: agente })).corpo.length, 7);
+  assert.strictEqual((await chamar('GET', '/ocorrencias/serie?dias=90', { token: agente })).corpo.length, 90);
+  for (const d of ['6', '91', 'abc', '-1', '7.5'])
+    assert.strictEqual((await chamar('GET', `/ocorrencias/serie?dias=${d}`, { token: agente })).status, 400, d);
+  const maria = (await chamar('GET', '/ocorrencias/serie', { token: await logar('maria@bairro.test') })).corpo;
+  assert.strictEqual(maria.reduce((s, d) => s + d.criadas, 0), 3);      // so as 3 dela
+  assert.strictEqual(maria.reduce((s, d) => s + d.resolvidas, 0), 0);
+});
+
 test('paginacao: pagina/limite invalidos e bairro repetido -> 400 (nunca 500)', async () => {
   const token = await logar('agente@prefeitura.test');
   for (const consulta of ['pagina=0', 'pagina=-1', 'pagina=abc', 'limite=0', 'limite=51', 'limite=1.5', 'pagina=1&pagina=2', 'bairro=a&bairro=b'])

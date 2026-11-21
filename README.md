@@ -53,6 +53,8 @@ Para gerar um `JWT_SECRET`: `node -e "console.log(require('crypto').randomBytes(
 
 Todos os dados são fictícios. O seed **apaga e recria** o banco.
 
+Para a **demonstração** (gráficos com bastante dado), use `npm run seed:demo`: é o mesmo seed mais ~50 ocorrências espalhadas pelos últimos 28 dias, 5 moradores e um segundo agente (`paulo@prefeitura.test`), todos com a senha `Senha123`. Os testes automáticos usam o seed básico.
+
 | Papel | E-mail | Senha |
 |---|---|---|
 | Agente | `agente@prefeitura.test` | `Senha123` |
@@ -72,6 +74,8 @@ Todos os dados são fictícios. O seed **apaga e recria** o banco.
 | GET | `/categorias/:id` 🔒 | qualquer | 200, 400, 404 | ✅ |
 | POST / PUT / DELETE | `/categorias[/:id]` 🔒 | agente | 201/200/204, 400, 403, 404, **409** (nome repetido ou com ocorrências) | ✅ |
 | GET | `/ocorrencias?status=&bairro=&pagina=&limite=` 🔒 | morador (só as suas) / agente (todas) | 200 (paginado), 400 | ✅ |
+| GET | `/ocorrencias/resumo` 🔒 | morador (só as suas) / agente (todas) | 200 | ✅ |
+| GET | `/ocorrencias/serie?dias=30` 🔒 | morador (só as suas) / agente (todas) | 200, 400 (`dias` de 7 a 90) | ✅ |
 | POST | `/ocorrencias` 🔒 | morador | 201, 400, **409** (duplicada) | ✅ |
 | GET | `/ocorrencias/:id` 🔒 | dono / agente | 200, 400, 403, 404 | ✅ |
 | GET | `/ocorrencias/:id/historico` 🔒 | dono / agente | 200, 400, 403, 404 | ✅ |
