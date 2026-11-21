@@ -9,7 +9,8 @@
     "seed": "node seed.js",
     "test": "node --test \"testes/**/*.test.js\" \"testes/**/*.test.mjs\"",
     "test:api": "node --test \"testes/**/*.test.js\"",
-    "test:front": "node --test \"testes/**/*.test.mjs\""
+    "test:front": "node --test \"testes/**/*.test.mjs\"",
+    "seed:demo": "node seedDemo.js"
   },
   "type": "commonjs",
   "dependencies": {

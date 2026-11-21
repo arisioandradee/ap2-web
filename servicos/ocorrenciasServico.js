@@ -15,6 +15,36 @@ function lerInteiro(valor, padrao, nome, minimo, maximo) {
   return Number(valor);
 }
 
+const dono = (usuario) => (usuario.papel === 'morador' ? usuario.sub : undefined); // escopo vem do TOKEN
+
+// GET /ocorrencias/resumo: numeros para os cartoes e graficos da "Visao geral".
+// Morador ve so as dele; agente ve tudo. Todos os status aparecem (mesmo com zero).
+function resumo(usuario) {
+  const bruto = ocorrencias.resumo({ autorId: dono(usuario) });
+  const porStatus = Object.fromEntries(STATUS.map((s) => [s, 0]));
+  for (const linha of bruto.porStatus) porStatus[linha.status] = linha.total;
+  return {
+    total: Object.values(porStatus).reduce((soma, n) => soma + n, 0),
+    porStatus,
+    emAtraso: bruto.emAtraso,
+    tempoMedioDias: bruto.tempoMedioDias, // null quando ainda nao ha resolvidas
+    porCategoria: bruto.porCategoria,
+  };
+}
+
+// GET /ocorrencias/serie?dias=30: criadas e resolvidas por dia, com os dias sem movimento zerados.
+function serie(usuario, { dias } = {}) {
+  const quantidade = lerInteiro(dias, 30, 'dias', 7, 90);
+  const hoje = Date.now();
+  const lista = [];
+  for (let i = quantidade - 1; i >= 0; i--) lista.push(new Date(hoje - i * 86400000).toISOString().slice(0, 10));
+
+  const { criadas, resolvidas } = ocorrencias.serieDiaria({ autorId: dono(usuario), desde: lista[0] });
+  const criadasPorDia = new Map(criadas.map((l) => [l.dia, l.total]));
+  const resolvidasPorDia = new Map(resolvidas.map((l) => [l.dia, l.total]));
+  return lista.map((dia) => ({ dia, criadas: criadasPorDia.get(dia) ?? 0, resolvidas: resolvidasPorDia.get(dia) ?? 0 }));
+}
+
 // GET /ocorrencias: o morador so enxerga o que e dele; o agente enxerga tudo. O filtro por dono
 // vem do TOKEN, nunca de parametro da requisicao. A resposta e paginada (padrao 10, maximo 50).
 function listar(usuario, { status, bairro, pagina, limite } = {}) {
@@ -194,6 +224,6 @@ const relatorioPorBairro = () => ocorrencias.relatorioPorBairro();
 const relatorioTempoMedio = () => ocorrencias.relatorioTempoMedio();
 
 module.exports = {
-  listar, criar, atualizar, mudarStatus, remover, obter, historico,
+  listar, resumo, serie, criar, atualizar, mudarStatus, remover, obter, historico,
   relatorioPorBairro, relatorioTempoMedio,
 };

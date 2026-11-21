@@ -88,6 +88,15 @@ curl -i -X POST $B/agentes -H "$J" -H "$(auth $AG)" \
 curl -s $B/agentes -H "$(auth $AG)"                          # lista de agentes, sem o hash da senha
 ```
 
+## Resumo e série diária (alimentam os gráficos)
+
+```bash
+curl -s $B/ocorrencias/resumo -H "$(auth $AG)"          # total, por status, em atraso, tempo médio e por categoria (todas)
+curl -s $B/ocorrencias/resumo -H "$(auth $MARIA)"       # a mesma resposta, só com as ocorrências da Maria
+curl -s "$B/ocorrencias/serie?dias=7" -H "$(auth $AG)"  # [{ "dia": "2026-11-21", "criadas": 1, "resolvidas": 0 }, ...] (7 dias)
+curl -i "$B/ocorrencias/serie?dias=3" -H "$(auth $AG)"  # 400: dias deve ser inteiro entre 7 e 90
+```
+
 ## Paginação
 
 ```bash

@@ -22,6 +22,11 @@ router.get('/', (req, res) =>
   }))
 );
 
+// ATENCAO: /resumo e /serie precisam vir ANTES de /:id (senao viram um "id"). Ambas respeitam o
+// papel do token: o morador ve so os numeros dele; o agente ve os de todos.
+router.get('/resumo', (req, res) => res.json(servico.resumo(req.user)));
+router.get('/serie', (req, res) => res.json(servico.serie(req.user, { dias: req.query.dias })));
+
 router.post('/', soMorador, (req, res) => res.status(201).json(servico.criar(req.user, req.body)));
 router.get('/:id', (req, res) => res.json(servico.obter(req.user, lerId(req))));
 router.get('/:id/historico', (req, res) => res.json(servico.historico(req.user, lerId(req))));
