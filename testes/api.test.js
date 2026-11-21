@@ -8,6 +8,8 @@ const assert = require('node:assert');
 const jwt = require('jsonwebtoken');
 const app = require('../app');
 const popular = require('../seed');
+const db = require('../dados/conexao'); // mesmo banco em memoria usado pelo app
+const ocorrenciasDados = require('../dados/ocorrenciasDados');
 
 let servidor;
 let base;
@@ -122,13 +124,281 @@ test('JSON malformado -> 400 e rota inexistente -> 404 (erros centralizados)', a
   assert.strictEqual((await chamar('GET', '/nao-existe')).status, 404);
 });
 
-// ----------------------------------------------------------------- pendentes (a equipe implementa)
-// Quando uma funcionalidade ficar pronta, troque o test.todo por test() e escreva o teste.
-test.todo('POST /ocorrencias: cria (201) e valida campos (400)');
-test.todo('REGRA: ocorrencia ativa duplicada (mesmo autor, categoria e endereco) -> 409');
-test.todo('REGRA: status so avanca; resolvida nao reabre -> 409');
-test.todo('REGRA: rejeitar sem justificativa -> 400');
-test.todo('REGRA: so o autor edita/remove, e somente se aberta -> 403 / 409');
-test.todo('GET /ocorrencias/:id de outro morador -> 403');
-test.todo('mudanca de status grava historico e preenche resolvido_em');
-test.todo('relatorios (agregacao): por bairro e tempo medio por categoria');
+// ----------------------------------------------------------------- POST /ocorrencias
+const nova = {
+  categoriaId: 1,
+  titulo: 'Buraco fundo na esquina',
+  descricao: 'Buraco com mais de meio metro de profundidade.',
+  bairro: 'Centro',
+  endereco: 'Rua Nova, 10',
+};
+
+test('POST /ocorrencias: cria (201); autorId vem do token e nao do corpo', async () => {
+  const token = await logar('joao@bairro.test'); // joao = usuario 3
+  const r = await chamar('POST', '/ocorrencias', { token, corpo: { ...nova, autorId: 2, status: 'resolvida' } });
+  assert.strictEqual(r.status, 201);
+  assert.strictEqual(r.corpo.autor_nome, 'João Morador');
+  assert.strictEqual(r.corpo.status, 'aberta');
+  assert.strictEqual(r.corpo.endereco, 'rua nova, 10'); // endereco normalizado
+});
+
+test('POST /ocorrencias: campos invalidos e categoria inexistente -> 400', async () => {
+  const token = await logar('joao@bairro.test');
+  const curto = await chamar('POST', '/ocorrencias', { token, corpo: { ...nova, titulo: 'abc' } });
+  assert.strictEqual(curto.status, 400);
+  assert.ok(curto.corpo.detalhes.length > 0);
+  const semCorpo = await chamar('POST', '/ocorrencias', { token, corpo: { x: 1 } });
+  assert.strictEqual(semCorpo.status, 400);
+  const semCategoria = await chamar('POST', '/ocorrencias', { token, corpo: { ...nova, categoriaId: 999 } });
+  assert.strictEqual(semCategoria.status, 400);
+});
+
+test('REGRA: ocorrencia ativa duplicada (mesmo autor, categoria e endereco) -> 409', async () => {
+  const token = await logar('maria@bairro.test');
+  const corpo = { ...nova, endereco: 'Praça Central, 5' };
+  assert.strictEqual((await chamar('POST', '/ocorrencias', { token, corpo })).status, 201);
+  // mesmo endereco, mesmo com espacos e maiusculas diferentes -> continua duplicada
+  const dup = await chamar('POST', '/ocorrencias', { token, corpo: { ...corpo, endereco: '  PRAÇA   central, 5 ' } });
+  assert.strictEqual(dup.status, 409);
+  // outra categoria no mesmo endereco, ou outro endereco na mesma categoria -> permitido
+  assert.strictEqual(
+    (await chamar('POST', '/ocorrencias', { token, corpo: { ...corpo, categoriaId: 2 } })).status, 201);
+  assert.strictEqual(
+    (await chamar('POST', '/ocorrencias', { token, corpo: { ...corpo, endereco: 'Praça Central, 6' } })).status, 201);
+});
+
+test('REGRA: ocorrencia resolvida libera o endereco para uma nova (indice parcial)', async () => {
+  // no seed, o Joao tem uma ocorrencia RESOLVIDA (categoria 4, "avenida central, 800")
+  const token = await logar('joao@bairro.test');
+  const r = await chamar('POST', '/ocorrencias', {
+    token, corpo: { ...nova, categoriaId: 4, endereco: 'Avenida Central, 800' },
+  });
+  assert.strictEqual(r.status, 201);
+});
+
+// ----------------------------------------------------------------- PATCH /ocorrencias/:id/status
+// Ocorrencias do seed: 1 aberta, 2 em_analise, 3 aberta, 4 resolvida, 5 rejeitada.
+const mudar = (token, id, corpo) => chamar('PATCH', `/ocorrencias/${id}/status`, { token, corpo });
+
+test('REGRA: status so avanca; resolvida nao reabre -> 409', async () => {
+  const agente = await logar('agente@prefeitura.test');
+  const analise = await mudar(agente, 1, { status: 'em_analise' }); // comentario opcional aqui
+  assert.strictEqual(analise.status, 200);
+  assert.strictEqual(analise.corpo.status, 'em_analise');
+  assert.strictEqual((await mudar(agente, 1, { status: 'aberta' })).status, 409); // nao volta
+  assert.strictEqual((await mudar(agente, 1, { status: 'em_analise' })).status, 409); // mesmo status
+  const resolvida = await mudar(agente, 1, { status: 'resolvida', comentario: 'Buraco tapado pela equipe.' });
+  assert.strictEqual(resolvida.status, 200);
+  assert.ok(resolvida.corpo.resolvido_em);
+  // resolvida e final: nenhuma outra transicao
+  assert.strictEqual((await mudar(agente, 1, { status: 'em_analise' })).status, 409);
+  assert.strictEqual((await mudar(agente, 1, { status: 'rejeitada', comentario: 'Tentando reabrir.' })).status, 409);
+  // seed: 4 ja resolvida e 5 ja rejeitada continuam finais
+  assert.strictEqual((await mudar(agente, 4, { status: 'em_analise' })).status, 409);
+  assert.strictEqual((await mudar(agente, 5, { status: 'em_analise' })).status, 409);
+});
+
+test('REGRA: resolver ou rejeitar sem justificativa -> 400', async () => {
+  const agente = await logar('agente@prefeitura.test');
+  assert.strictEqual((await mudar(agente, 3, { status: 'rejeitada' })).status, 400);
+  assert.strictEqual((await mudar(agente, 3, { status: 'rejeitada', comentario: '   ' })).status, 400);
+  assert.strictEqual((await mudar(agente, 3, { status: 'resolvida', comentario: 'ok' })).status, 400);
+  // nada mudou: continua aberta
+  const lista = await chamar('GET', '/ocorrencias?status=aberta', { token: agente });
+  assert.ok(lista.corpo.some((o) => o.id === 3));
+  // com justificativa, rejeitar direto da aberta e permitido
+  const r = await mudar(agente, 3, { status: 'rejeitada', comentario: 'Fora da competência municipal.' });
+  assert.strictEqual(r.status, 200);
+  assert.strictEqual(r.corpo.status, 'rejeitada');
+});
+
+test('PATCH status: status invalido -> 400; ocorrencia inexistente -> 404; morador -> 403', async () => {
+  const agente = await logar('agente@prefeitura.test');
+  assert.strictEqual((await mudar(agente, 2, { status: 'qualquer' })).status, 400);
+  assert.strictEqual((await mudar(agente, 2, {})).status, 400);
+  assert.strictEqual((await mudar(agente, 9999, { status: 'em_analise' })).status, 404);
+  assert.strictEqual((await mudar(await logar('maria@bairro.test'), 2, { status: 'resolvida', comentario: 'Tentando.' })).status, 403);
+});
+
+test('mudanca de status grava historico (quem, de, para, comentario) e preenche resolvido_em', async () => {
+  const hist = db.prepare('SELECT * FROM atualizacoes WHERE ocorrencia_id = 1 ORDER BY id').all();
+  assert.strictEqual(hist.length, 2);
+  assert.deepStrictEqual(
+    hist.map((h) => [h.status_anterior, h.status_novo]),
+    [['aberta', 'em_analise'], ['em_analise', 'resolvida']]
+  );
+  assert.ok(hist.every((h) => h.agente_id === 1)); // agente do token
+  assert.strictEqual(hist[1].comentario, 'Buraco tapado pela equipe.');
+  assert.ok(db.prepare('SELECT resolvido_em FROM ocorrencias WHERE id = 1').get().resolvido_em);
+  // a rejeicao invalida (sem justificativa) nao deixou nenhum rastro
+  assert.strictEqual(db.prepare('SELECT COUNT(*) AS n FROM atualizacoes WHERE ocorrencia_id = 3').get().n, 1);
+});
+
+test('transacao: se o status mudou no meio do caminho, nada e gravado (nem historico)', () => {
+  const antes = db.prepare('SELECT COUNT(*) AS n FROM atualizacoes').get().n;
+  const gravou = ocorrenciasDados.mudarStatusComHistorico({
+    id: 2, agenteId: 1, statusAnterior: 'aberta', // a 2 esta em_analise: a checagem "AND status = ?" falha
+    statusNovo: 'resolvida', comentario: 'não deveria gravar', finalizada: true,
+  });
+  assert.strictEqual(gravou, false);
+  assert.strictEqual(db.prepare('SELECT COUNT(*) AS n FROM atualizacoes').get().n, antes);
+  assert.strictEqual(db.prepare('SELECT status FROM ocorrencias WHERE id = 2').get().status, 'em_analise');
+});
+
+// ----------------------------------------------------------------- GET /ocorrencias/:id e /historico
+// Seed: Maria (id 2) e dona das ocorrencias 1, 2 e 5; Joao (id 3) das 3 e 4.
+test('GET /ocorrencias/:id: dono 200, outro morador 403, agente 200, inexistente 404', async () => {
+  const maria = await logar('maria@bairro.test');
+  const joao = await logar('joao@bairro.test');
+  const agente = await logar('agente@prefeitura.test');
+  const dela = await chamar('GET', '/ocorrencias/1', { token: maria });
+  assert.strictEqual(dela.status, 200);
+  assert.strictEqual(dela.corpo.autor_nome, 'Maria Moradora');
+  assert.strictEqual((await chamar('GET', '/ocorrencias/1', { token: joao })).status, 403);
+  assert.strictEqual((await chamar('GET', '/ocorrencias/1', { token: agente })).status, 200);
+  assert.strictEqual((await chamar('GET', '/ocorrencias/9999', { token: maria })).status, 404);
+  assert.strictEqual((await chamar('GET', '/ocorrencias/abc', { token: maria })).status, 400);
+});
+
+test('GET /ocorrencias/:id/historico: ordenado, com o agente; so o dono ou o agente veem', async () => {
+  const joao = await logar('joao@bairro.test');
+  const r = await chamar('GET', '/ocorrencias/4/historico', { token: joao }); // seed: 2 mudancas
+  assert.strictEqual(r.status, 200);
+  assert.deepStrictEqual(
+    r.corpo.map((h) => [h.status_anterior, h.status_novo]),
+    [['aberta', 'em_analise'], ['em_analise', 'resolvida']]
+  );
+  assert.strictEqual(r.corpo[1].agente_nome, 'Carla Agente');
+  assert.strictEqual((await chamar('GET', '/ocorrencias/4/historico', { token: await logar('maria@bairro.test') })).status, 403);
+  assert.strictEqual((await chamar('GET', '/ocorrencias/4/historico', { token: await logar('agente@prefeitura.test') })).status, 200);
+  assert.strictEqual((await chamar('GET', '/ocorrencias/9999/historico', { token: joao })).status, 404);
+});
+
+// ----------------------------------------------------------------- PUT e DELETE /ocorrencias/:id
+async function criarOcorrencia(token, extra = {}) {
+  const r = await chamar('POST', '/ocorrencias', { token, corpo: { ...nova, ...extra } });
+  assert.strictEqual(r.status, 201);
+  return r.corpo;
+}
+
+test('PUT /ocorrencias/:id: so o autor, so se aberta; valida e confere duplicata', async () => {
+  const maria = await logar('maria@bairro.test');
+  const joao = await logar('joao@bairro.test');
+  const a = await criarOcorrencia(maria, { endereco: 'Rua Edição, 1' });
+  const b = await criarOcorrencia(maria, { endereco: 'Rua Edição, 2' });
+
+  const ok = await chamar('PUT', `/ocorrencias/${a.id}`, {
+    token: maria, corpo: { ...nova, titulo: 'Título corrigido pela autora', bairro: 'Vila Nova', endereco: 'Rua Edição, 1' },
+  });
+  assert.strictEqual(ok.status, 200); // editar sem mudar o endereco nao conta como duplicata de si mesma
+  assert.strictEqual(ok.corpo.titulo, 'Título corrigido pela autora');
+  assert.strictEqual(ok.corpo.bairro, 'Vila Nova');
+  assert.strictEqual(ok.corpo.status, 'aberta');
+  assert.strictEqual(ok.corpo.autor_nome, 'Maria Moradora');
+
+  assert.strictEqual((await chamar('PUT', `/ocorrencias/${a.id}`, { token: joao, corpo: nova })).status, 403);
+  assert.strictEqual((await chamar('PUT', '/ocorrencias/9999', { token: maria, corpo: nova })).status, 404);
+  assert.strictEqual((await chamar('PUT', `/ocorrencias/${a.id}`, { token: maria, corpo: { ...nova, titulo: 'abc' } })).status, 400);
+  // a 2 (seed) esta em analise: nao pode mais ser alterada
+  assert.strictEqual((await chamar('PUT', '/ocorrencias/2', { token: maria, corpo: nova })).status, 409);
+  // mover a "b" para o endereco da "a" (mesma categoria) cria duplicata ativa
+  const dup = await chamar('PUT', `/ocorrencias/${b.id}`, { token: maria, corpo: { ...nova, endereco: 'Rua Edição, 1' } });
+  assert.strictEqual(dup.status, 409);
+  // agente nao edita (rota de morador)
+  assert.strictEqual(
+    (await chamar('PUT', `/ocorrencias/${a.id}`, { token: await logar('agente@prefeitura.test'), corpo: nova })).status, 403);
+});
+
+test('DELETE /ocorrencias/:id: so o autor, so se aberta (204 / 403 / 404 / 409)', async () => {
+  const maria = await logar('maria@bairro.test');
+  const joao = await logar('joao@bairro.test');
+  const o = await criarOcorrencia(maria, { endereco: 'Rua Remoção, 9' });
+
+  assert.strictEqual((await chamar('DELETE', `/ocorrencias/${o.id}`, { token: joao })).status, 403);
+  assert.strictEqual((await chamar('DELETE', '/ocorrencias/2', { token: maria })).status, 409); // em analise
+  assert.strictEqual((await chamar('DELETE', '/ocorrencias/9999', { token: maria })).status, 404);
+  assert.strictEqual((await chamar('DELETE', `/ocorrencias/${o.id}`, { token: await logar('agente@prefeitura.test') })).status, 403);
+  assert.strictEqual((await chamar('DELETE', `/ocorrencias/${o.id}`, { token: maria })).status, 204);
+  assert.strictEqual((await chamar('GET', `/ocorrencias/${o.id}`, { token: maria })).status, 404);
+  // removida a ocorrencia, o endereco volta a ficar livre
+  assert.strictEqual((await chamar('POST', '/ocorrencias', { token: maria, corpo: { ...nova, endereco: 'Rua Remoção, 9' } })).status, 201);
+});
+
+// ----------------------------------------------------------------- CRUD de categorias (agente)
+test('categorias: morador nao cria, edita nem remove (403)', async () => {
+  const maria = await logar('maria@bairro.test');
+  assert.strictEqual((await chamar('POST', '/categorias', { token: maria, corpo: { nome: 'Praça', prazoDias: 10 } })).status, 403);
+  assert.strictEqual((await chamar('PUT', '/categorias/1', { token: maria, corpo: { nome: 'Praça', prazoDias: 10 } })).status, 403);
+  assert.strictEqual((await chamar('DELETE', '/categorias/1', { token: maria })).status, 403);
+});
+
+test('categorias: CRUD do agente (201, 200, 400, 404, 409, 204)', async () => {
+  const agente = await logar('agente@prefeitura.test');
+  const criada = await chamar('POST', '/categorias', { token: agente, corpo: { nome: 'Calçada quebrada', prazoDias: 10 } });
+  assert.strictEqual(criada.status, 201);
+  const id = criada.corpo.id;
+  assert.strictEqual((await chamar('GET', `/categorias/${id}`, { token: agente })).corpo.prazo_dias, 10);
+
+  const editada = await chamar('PUT', `/categorias/${id}`, { token: agente, corpo: { nome: 'Calçada danificada', prazoDias: 12 } });
+  assert.strictEqual(editada.status, 200);
+  assert.strictEqual(editada.corpo.nome, 'Calçada danificada');
+
+  assert.strictEqual((await chamar('POST', '/categorias', { token: agente, corpo: { nome: 'X', prazoDias: 0 } })).status, 400);
+  assert.strictEqual((await chamar('POST', '/categorias', { token: agente, corpo: { nome: 'Coleta de lixo', prazoDias: 3 } })).status, 409); // nome unico
+  assert.strictEqual((await chamar('PUT', '/categorias/9999', { token: agente, corpo: { nome: 'Qualquer', prazoDias: 3 } })).status, 404);
+  assert.strictEqual((await chamar('DELETE', `/categorias/${id}`, { token: agente })).status, 204);
+  assert.strictEqual((await chamar('GET', `/categorias/${id}`, { token: agente })).status, 404);
+});
+
+test('REGRA: categoria com ocorrencias nao pode ser removida -> 409', async () => {
+  const agente = await logar('agente@prefeitura.test');
+  assert.strictEqual((await chamar('DELETE', '/categorias/1', { token: agente })).status, 409);
+});
+
+// ----------------------------------------------------------------- relatorios (agregacao)
+test('relatorios: so o agente acessa (401 sem token, 403 para morador)', async () => {
+  assert.strictEqual((await chamar('GET', '/relatorios/por-bairro')).status, 401);
+  const maria = await logar('maria@bairro.test');
+  assert.strictEqual((await chamar('GET', '/relatorios/por-bairro', { token: maria })).status, 403);
+  assert.strictEqual((await chamar('GET', '/relatorios/tempo-medio', { token: maria })).status, 403);
+});
+
+test('relatorio por bairro: GROUP BY, soma bate com o total e vem ordenado', async () => {
+  const agente = await logar('agente@prefeitura.test');
+  const r = await chamar('GET', '/relatorios/por-bairro', { token: agente });
+  assert.strictEqual(r.status, 200);
+  const todas = await chamar('GET', '/ocorrencias', { token: agente });
+  assert.strictEqual(r.corpo.reduce((s, l) => s + l.total, 0), todas.corpo.length);
+  for (const l of r.corpo)
+    assert.strictEqual(l.abertas + l.em_analise + l.resolvidas + l.rejeitadas, l.total);
+  const totais = r.corpo.map((l) => l.total);
+  assert.deepStrictEqual(totais, [...totais].sort((a, b) => b - a));
+  assert.ok(r.corpo.some((l) => l.bairro === 'Jardim América' && l.resolvidas >= 1));
+});
+
+test('relatorio de tempo medio: LEFT JOIN, media em dias, fora do prazo e em atraso', async () => {
+  const agente = await logar('agente@prefeitura.test');
+  // seed: Esgoto (4) tem 1 resolvida em 4 dias (prazo 5); Poda (5) so tem 1 rejeitada
+  const antes = (await chamar('GET', '/relatorios/tempo-medio', { token: agente })).corpo;
+  const esgoto = antes.find((l) => l.categoria === 'Vazamento de esgoto');
+  assert.strictEqual(esgoto.resolvidas, 1);
+  assert.strictEqual(esgoto.tempo_medio_dias, 4);
+  assert.strictEqual(esgoto.resolvidas_fora_do_prazo, 0);
+  const poda = antes.find((l) => l.categoria === 'Poda de árvore');
+  assert.strictEqual(poda.resolvidas, 0); // LEFT JOIN: a categoria continua na lista
+  assert.strictEqual(poda.tempo_medio_dias, null);
+
+  // Poda (prazo 20 dias): uma resolvida em 25 dias (estourou) e uma ainda aberta ha 30 dias (em atraso)
+  db.prepare(`INSERT INTO ocorrencias (autor_id, categoria_id, titulo, descricao, bairro, endereco, status, criado_em, resolvido_em)
+              VALUES (2, 5, 'Poda atrasada 1', 'Galho caindo na calçada.', 'Centro', 'rua poda, 1', 'resolvida',
+                      datetime('now', '-30 days'), datetime('now', '-5 days'))`).run();
+  db.prepare(`INSERT INTO ocorrencias (autor_id, categoria_id, titulo, descricao, bairro, endereco, status, criado_em)
+              VALUES (2, 5, 'Poda atrasada 2', 'Árvore sobre o poste.', 'Centro', 'rua poda, 2', 'aberta',
+                      datetime('now', '-30 days'))`).run();
+  const depois = (await chamar('GET', '/relatorios/tempo-medio', { token: agente })).corpo;
+  const p = depois.find((l) => l.categoria === 'Poda de árvore');
+  assert.strictEqual(p.resolvidas, 1);
+  assert.strictEqual(p.tempo_medio_dias, 25);
+  assert.strictEqual(p.resolvidas_fora_do_prazo, 1);
+  assert.strictEqual(p.em_atraso, 1);
+});

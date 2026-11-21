@@ -1,0 +1,82 @@
+# Exemplos de `curl` (roteiro de demonstração)
+
+Todos os comandos abaixo foram executados contra o servidor local e devolveram o status indicado. Servem para provar, **sem passar pela tela**, que as regras estão no servidor.
+
+Rode no **Git Bash** (ou em qualquer shell com `curl`). Antes, na pasta do projeto: `npm run seed && npm start`.
+
+## Preparação
+
+```bash
+B=http://localhost:3000; J='Content-Type: application/json'
+
+# login: devolve o token JWT (senha de todos os usuários de teste: Senha123)
+tok() { curl -s -X POST $B/auth/login -H "$J" -d "{\"email\":\"$1\",\"senha\":\"Senha123\"}" \
+        | sed -E 's/.*"token":"([^"]+)".*/\1/'; }
+
+MARIA=$(tok maria@bairro.test); JOAO=$(tok joao@bairro.test); AG=$(tok agente@prefeitura.test)
+auth() { echo "Authorization: Bearer $1"; }
+```
+
+## Autenticação e papéis (401 e 403)
+
+| Comando | Esperado |
+|---|---|
+| `curl -i $B/ocorrencias` | **401** (sem token) |
+| `curl -i $B/ocorrencias -H "$(auth ${MARIA}x)"` | **401** (token adulterado) |
+| `curl -i $B/relatorios/por-bairro -H "$(auth $MARIA)"` | **403** (morador numa rota de agente) |
+| `curl -i -X POST $B/auth/login -H "$J" -d '{"email":"maria@bairro.test","senha":"errada123"}'` | **401** (mensagem única, não revela se o e-mail existe) |
+
+## A regra principal: ocorrência duplicada (409)
+
+```bash
+NOVA='{"categoriaId":1,"titulo":"Buraco fundo na esquina","descricao":"Buraco com mais de meio metro de profundidade.","bairro":"Centro","endereco":"Rua Nova, 10"}'
+
+curl -i -X POST $B/ocorrencias -H "$J" -H "$(auth $MARIA)" -d "$NOVA"   # 201 Created
+curl -i -X POST $B/ocorrencias -H "$J" -H "$(auth $MARIA)" -d "$NOVA"   # 409: "Você já tem uma ocorrência em aberto..."
+curl -i -X POST $B/ocorrencias -H "$J" -H "$(auth $MARIA)" -d '{"titulo":"abc"}'   # 400 com a lista de campos inválidos
+```
+
+## Controle de acesso por dono (trocar o `id` na URL)
+
+```bash
+ID=3   # ocorrência do João no seed
+curl -i $B/ocorrencias/$ID -H "$(auth $MARIA)"            # 403: não é dela
+curl -i $B/ocorrencias/$ID -H "$(auth $JOAO)"             # 200: é dele
+curl -i $B/ocorrencias/$ID -H "$(auth $AG)"               # 200: o agente vê todas
+curl -i -X DELETE $B/ocorrencias/$ID -H "$(auth $MARIA)"  # 403
+```
+
+## Fluxo de status do agente (só avança, com justificativa)
+
+```bash
+ID=1   # aberta no seed
+S() { curl -s -o /dev/null -w "%{http_code}\n" -X PATCH $B/ocorrencias/$ID/status -H "$J" -H "$(auth $AG)" -d "$1"; }
+
+S '{"status":"resolvida","comentario":"Tapado."}'       # 409: pulou a análise
+S '{"status":"em_analise"}'                              # 200
+S '{"status":"resolvida"}'                               # 400: falta a justificativa
+S '{"status":"resolvida","comentario":"Buraco tapado pela equipe."}'   # 200
+S '{"status":"em_analise"}'                              # 409: resolvida é final
+
+curl -s $B/ocorrencias/$ID/historico -H "$(auth $MARIA)" # quem mudou, de/para e comentário
+curl -i -X PUT $B/ocorrencias/$ID -H "$J" -H "$(auth $MARIA)" -d "$NOVA"   # 409: já não está aberta
+```
+
+## Relatórios (agregação) e categorias
+
+```bash
+curl -s $B/relatorios/por-bairro  -H "$(auth $AG)"   # total e contagem por status, por bairro
+curl -s $B/relatorios/tempo-medio -H "$(auth $AG)"   # tempo médio x prazo, fora do prazo, em atraso
+
+curl -i -X POST $B/categorias -H "$J" -H "$(auth $AG)" -d '{"nome":"Calçada quebrada","prazoDias":10}'   # 201
+curl -i -X DELETE $B/categorias/1 -H "$(auth $AG)"   # 409: categoria com ocorrências
+```
+
+## Senha no banco
+
+```bash
+node -e "const d=require('better-sqlite3')('dados/zela.db');console.log(d.prepare('SELECT email, substr(senha_hash,1,7) AS hash FROM usuarios').all())"
+# hash começa com $2b$10$ (bcrypt, com sal)
+```
+
+> O seed **apaga e recria** os dados. Rode `npm run seed` antes de repetir o roteiro.

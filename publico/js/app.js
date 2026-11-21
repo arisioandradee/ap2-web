@@ -22,11 +22,27 @@ function atualizarTela() {
   mostrar($('tela-auth'), !usuario);
   mostrar($('tela-app'), !!usuario);
   mostrar($('usuario-barra'), !!usuario);
-  if (!usuario) return;
+  if (!usuario) { document.title = 'Zela — Ocorrências do bairro'; return; }
 
+  mostrar($('bloco-detalhe'), false); // sempre comeca na lista
+  mostrar($('cartao-lista'), true);
+  cancelarEdicao();
+  cancelarEdicaoCategoria();
+  mensagem($('msg-ocorrencia'), '');
+  mensagem($('msg-categoria'), '');
   $('usuario-nome').textContent = `${usuario.nome} (${usuario.papel})`;
   $('titulo-ocorrencias').textContent =
     usuario.papel === 'agente' ? 'Todas as ocorrências' : 'Minhas ocorrências';
+  mostrar($('bloco-morador'), usuario.papel === 'morador');
+  mostrar($('bloco-agente'), usuario.papel === 'agente');
+  mostrar($('nav-agente'), usuario.papel === 'agente');
+  mostrarVisao('ocorrencias');
+  if (usuario.papel === 'morador') carregarCategorias();
+  if (usuario.papel === 'agente') {
+    $('filtro-status').value = '';
+    mensagem($('msg-agente'), '');
+    carregarBairros();
+  }
   carregarOcorrencias();
 }
 
@@ -41,16 +57,43 @@ $('btn-sair').addEventListener('click', () => {
   atualizarTela();
 });
 
+// ---------- secoes do agente (abas) ----------
+const VISOES = ['ocorrencias', 'relatorios', 'categorias'];
+
+const TITULO_VISAO = { ocorrencias: 'Ocorrências', relatorios: 'Relatórios', categorias: 'Categorias' };
+
+function mostrarVisao(nome) {
+  for (const v of VISOES) mostrar($(`visao-${v}`), v === nome);
+  document.querySelectorAll('#nav-agente .aba').forEach((b) => {
+    const ativa = b.dataset.visao === nome;
+    b.classList.toggle('ativa', ativa);
+    if (ativa) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+  });
+  document.title = `Zela — ${TITULO_VISAO[nome]}`;
+}
+
+document.querySelectorAll('#nav-agente .aba').forEach((botao) =>
+  botao.addEventListener('click', () => {
+    const nome = botao.dataset.visao;
+    mostrarVisao(nome);
+    if (nome === 'ocorrencias') voltarParaLista(); // fecha o detalhe, se estiver aberto
+    if (nome === 'relatorios') carregarRelatorios();
+    if (nome === 'categorias') carregarListaCategorias();
+  }));
+
 // ---------- login / cadastro ----------
 function trocarAba(login) {
   mostrar($('form-login'), login);
   mostrar($('form-cadastro'), !login);
   $('aba-login').classList.toggle('ativa', login);
   $('aba-cadastro').classList.toggle('ativa', !login);
+  $('aba-login').setAttribute('aria-current', String(login));
+  $('aba-cadastro').setAttribute('aria-current', String(!login));
   mensagem($('erro-auth'), '');
 }
-$('aba-login').addEventListener('click', () => trocarAba(true));
-$('aba-cadastro').addEventListener('click', () => trocarAba(false));
+// Ao trocar de aba, o foco vai para o primeiro campo (so quando o usuario clica, nao ao abrir a pagina).
+$('aba-login').addEventListener('click', () => { trocarAba(true); $('form-login').elements.email.focus(); });
+$('aba-cadastro').addEventListener('click', () => { trocarAba(false); $('form-cadastro').elements.nome.focus(); });
 
 async function entrar(email, senha) {
   const { token, usuario } = await api('/auth/login', { metodo: 'POST', corpo: { email, senha } });
@@ -85,20 +128,425 @@ $('form-cadastro').addEventListener('submit', async (ev) => {
 });
 
 // ---------- ocorrencias (lista com os quatro estados) ----------
+// O servidor e quem decide as transicoes validas (409 se nao for permitida). Esta tabela so
+// evita mostrar botoes que levariam a um erro. Comentario e obrigatorio para resolver e rejeitar.
+const ACOES_AGENTE = {
+  aberta: [['em_analise', 'Iniciar análise'], ['rejeitada', 'Rejeitar']],
+  em_analise: [['resolvida', 'Resolver'], ['rejeitada', 'Rejeitar']],
+};
+const COMENTARIO_OBRIGATORIO = ['resolvida', 'rejeitada'];
+
 function carregarOcorrencias() {
   const agente = sessao.usuario?.papel === 'agente';
+  const filtros = new URLSearchParams();
+  if (agente && $('filtro-status').value) filtros.set('status', $('filtro-status').value);
+  if (agente && $('filtro-bairro').value) filtros.set('bairro', $('filtro-bairro').value);
+  const consulta = filtros.toString() ? `?${filtros}` : '';
+  const filtrado = consulta !== '';
+
   return montarLista($('lista-ocorrencias'), {
-    carregar: () => api('/ocorrencias'),
-    textoVazio: agente ? 'Nenhuma ocorrência registrada.' : 'Você ainda não registrou ocorrências.',
-    desenhar: (o) => el('div', { class: 'linha' },
-      el('div', {},
-        el('strong', {}, o.titulo),
-        el('div', { class: 'pequeno' },
-          `${o.categoria_nome} · ${o.bairro} · ${o.endereco} · ${formatarData(o.criado_em)}` +
-          (agente ? ` · ${o.autor_nome}` : ''))),
-      el('span', { class: `selo ${o.status}` }, ROTULO_STATUS[o.status] || o.status)),
+    carregar: () => api(`/ocorrencias${consulta}`),
+    textoVazio: !agente ? 'Você ainda não registrou ocorrências.'
+      : filtrado ? 'Nenhuma ocorrência com esses filtros.' : 'Nenhuma ocorrência registrada.',
+    desenhar: (o) => desenharOcorrencia(o, agente),
   });
 }
+
+function desenharOcorrencia(o, agente) {
+  const linha = el('div', { class: 'linha' },
+    el('div', {},
+      el('button', { type: 'button', class: 'link-titulo', onclick: () => abrirDetalhe(o.id) }, o.titulo),
+      el('div', { class: 'pequeno' },
+        `${o.categoria_nome} · ${o.bairro} · ${o.endereco} · ${formatarData(o.criado_em)}` +
+        (agente ? ` · ${o.autor_nome}` : ''))),
+    el('span', { class: `selo ${o.status}` }, ROTULO_STATUS[o.status] || o.status));
+
+  // Morador: so pode alterar a propria ocorrencia enquanto aberta. O servidor confere
+  // (403 se nao for dele, 409 se ja nao estiver aberta); o botao so evita o clique inutil.
+  if (!agente && o.status === 'aberta') {
+    linha.append(el('div', { class: 'acoes' },
+      el('button', { type: 'button', class: 'secundario pequeno-btn', onclick: () => iniciarEdicao(o) }, 'Editar'),
+      el('button', { type: 'button', class: 'perigo pequeno-btn', onclick: () => removerOcorrencia(o) }, 'Remover')));
+  }
+
+  const acoes = agente ? ACOES_AGENTE[o.status] : null;
+  if (acoes) {
+    const painel = el('div', { class: 'acao-status', hidden: '' });
+    linha.append(el('div', { class: 'acoes' },
+      ...acoes.map(([novoStatus, rotulo]) =>
+        el('button', {
+          type: 'button',
+          class: novoStatus === 'rejeitada' ? 'perigo pequeno-btn' : 'pequeno-btn',
+          onclick: () => abrirPainelStatus(painel, o, novoStatus, rotulo),
+        }, rotulo))));
+    linha.append(painel);
+  }
+  return linha;
+}
+
+// Formulario inline da linha: comentario + confirmar. O resultado vem do servidor.
+function abrirPainelStatus(painel, ocorrencia, novoStatus, rotulo) {
+  const obrigatorio = COMENTARIO_OBRIGATORIO.includes(novoStatus);
+  const comentario = el('textarea', {
+    rows: '2', maxlength: '500',
+    placeholder: obrigatorio ? 'Explique a resposta ou o motivo (mínimo 5 caracteres)' : 'Comentário (opcional)',
+  });
+  const erro = el('p', { class: 'erro', role: 'alert', hidden: '' });
+  const confirmar = el('button', { type: 'button' }, `Confirmar: ${rotulo.toLowerCase()}`);
+  const cancelar = el('button', { type: 'button', class: 'secundario', onclick: () => {
+    painel.hidden = true; painel.replaceChildren();
+  } }, 'Cancelar');
+
+  confirmar.addEventListener('click', async () => {
+    confirmar.disabled = true;
+    try {
+      await api(`/ocorrencias/${ocorrencia.id}/status`, {
+        metodo: 'PATCH', corpo: { status: novoStatus, comentario: comentario.value },
+      });
+      avisoAgente(`"${ocorrencia.titulo}": ${ROTULO_STATUS[novoStatus].toLowerCase()}.`, true);
+      await carregarOcorrencias();
+    } catch (e) {
+      mensagem(erro, mensagemDeErro(e)); // 400 sem justificativa, 409 transicao invalida...
+      confirmar.disabled = false;
+    }
+  });
+
+  painel.replaceChildren(
+    el('label', {}, obrigatorio ? 'Comentário (obrigatório)' : 'Comentário', comentario),
+    erro,
+    el('div', { class: 'acoes' }, confirmar, cancelar));
+  painel.hidden = false;
+  comentario.focus();
+}
+
+function avisoAgente(texto, sucesso = false) {
+  const p = $('msg-agente');
+  p.className = sucesso ? 'sucesso' : 'erro';
+  mensagem(p, texto);
+}
+
+// ---------- detalhe da ocorrencia e linha do tempo ----------
+const DIA_MS = 86400000;
+
+// O banco guarda "2026-11-14 10:00:00" em UTC; convertemos para o horario local ao exibir.
+const paraData = (texto) => new Date(`${texto.replace(' ', 'T')}Z`);
+const formatarDataHora = (texto) =>
+  paraData(texto).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+
+// Situacao do prazo da categoria (mesma conta do relatorio de tempo medio).
+function descreverPrazo(o) {
+  const criada = paraData(o.criado_em);
+  if (o.resolvido_em) {
+    const dias = Math.max(0, Math.round((paraData(o.resolvido_em) - criada) / DIA_MS));
+    if (o.status === 'rejeitada') return { texto: `Rejeitada após ${dias} dia(s).`, classe: '' };
+    const dentro = dias <= o.prazo_dias;
+    return {
+      texto: `Resolvida em ${dias} dia(s); prazo da categoria: ${o.prazo_dias} dias (${dentro ? 'dentro do prazo' : 'fora do prazo'}).`,
+      classe: dentro ? 'ok' : 'atrasada',
+    };
+  }
+  const dias = Math.floor((Date.now() - criada) / DIA_MS);
+  const restam = o.prazo_dias - dias;
+  return restam >= 0
+    ? { texto: `Prazo de ${o.prazo_dias} dias: ${dias} decorrido(s), restam ${restam}.`, classe: '' }
+    : { texto: `Em atraso: ${dias} dias decorridos (prazo de ${o.prazo_dias}).`, classe: 'atrasada' };
+}
+
+function desenharEvento(h) {
+  return el('div', { class: 'evento' },
+    el('strong', {}, `${ROTULO_STATUS[h.status_anterior]} → ${ROTULO_STATUS[h.status_novo]}`),
+    el('div', { class: 'pequeno' }, `${formatarDataHora(h.criado_em)} · ${h.agente_nome}`),
+    ...(h.comentario ? [el('div', { class: 'comentario' }, h.comentario)] : []));
+}
+
+async function abrirDetalhe(id) {
+  mostrar($('cartao-lista'), false);
+  mostrar($('bloco-morador'), false);
+  mostrar($('bloco-agente'), false);
+  mostrar($('bloco-detalhe'), true);
+  window.scrollTo(0, 0);
+
+  const area = $('detalhe-conteudo');
+  area.replaceChildren(el('div', { class: 'estado carregando' }, 'Carregando…'));
+  $('linha-do-tempo').replaceChildren();
+  try {
+    const o = await api(`/ocorrencias/${id}`); // 403 se nao for do morador; 404 se nao existe
+    const prazo = descreverPrazo(o);
+    area.replaceChildren(
+      el('div', { class: 'detalhe-cabecalho' },
+        el('h2', {}, o.titulo),
+        el('span', { class: `selo ${o.status}` }, ROTULO_STATUS[o.status])),
+      el('div', { class: 'pequeno' }, `${o.categoria_nome} · ${o.bairro} · ${o.endereco}`),
+      el('div', { class: 'pequeno' }, `Registrada em ${formatarDataHora(o.criado_em)} por ${o.autor_nome}`),
+      el('div', { class: `prazo ${prazo.classe}`.trim() }, prazo.texto),
+      el('p', { class: 'descricao' }, o.descricao));
+    await montarLista($('linha-do-tempo'), {
+      carregar: () => api(`/ocorrencias/${id}/historico`),
+      textoVazio: 'Ainda sem movimentações da prefeitura.',
+      desenhar: desenharEvento,
+    });
+  } catch (e) {
+    area.replaceChildren(el('div', { class: 'estado erro' }, `Não foi possível abrir a ocorrência: ${mensagemDeErro(e)}`));
+  }
+}
+
+function voltarParaLista() {
+  const papel = sessao.usuario?.papel;
+  mostrar($('bloco-detalhe'), false);
+  mostrar($('cartao-lista'), true);
+  mostrar($('bloco-morador'), papel === 'morador');
+  mostrar($('bloco-agente'), papel === 'agente');
+  carregarOcorrencias();
+}
+$('btn-voltar').addEventListener('click', voltarParaLista);
+
+// ---------- filtros do agente ----------
+async function carregarBairros() {
+  const sel = $('filtro-bairro');
+  const atual = sel.value;
+  try {
+    const bairros = await api('/relatorios/por-bairro');
+    sel.replaceChildren(
+      el('option', { value: '' }, 'Todos'),
+      ...bairros.map((b) => el('option', { value: b.bairro }, `${b.bairro} (${b.total})`)));
+    sel.value = [...sel.options].some((op) => op.value === atual) ? atual : '';
+  } catch (e) {
+    avisoAgente(`Não foi possível carregar os bairros: ${e.message}`);
+  }
+}
+
+$('filtro-status').addEventListener('change', carregarOcorrencias);
+$('filtro-bairro').addEventListener('change', carregarOcorrencias);
+$('form-filtros').addEventListener('submit', (ev) => ev.preventDefault());
+$('btn-limpar-filtros').addEventListener('click', () => {
+  $('filtro-status').value = '';
+  $('filtro-bairro').value = '';
+  carregarOcorrencias();
+});
+
+// ---------- nova ocorrencia (morador) ----------
+async function carregarCategorias() {
+  const sel = $('sel-categoria');
+  try {
+    const categorias = await api('/categorias');
+    sel.replaceChildren(...categorias.map((c) =>
+      el('option', { value: c.id }, `${c.nome} (prazo de ${c.prazo_dias} dias)`)));
+  } catch (e) {
+    sel.replaceChildren(el('option', { value: '' }, 'Erro ao carregar categorias'));
+  }
+}
+
+function avisoOcorrencia(texto, sucesso = false) {
+  const p = $('msg-ocorrencia');
+  p.className = sucesso ? 'sucesso' : 'erro';
+  mensagem(p, texto);
+}
+
+// ---------- relatorios (agente) ----------
+const numeroBR = (n) => Number(n).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+function carregarRelatorios() {
+  let maximo = 1;
+  const porBairro = montarLista($('rel-bairros'), {
+    carregar: async () => {
+      const linhas = await api('/relatorios/por-bairro');
+      maximo = Math.max(1, ...linhas.map((l) => l.total));
+      return linhas;
+    },
+    textoVazio: 'Ainda não há ocorrências para o relatório.',
+    desenhar: (b) => el('div', { class: 'linha' },
+      el('div', { class: 'rel-info' },
+        el('strong', {}, b.bairro),
+        el('div', { class: 'pequeno' },
+          `${b.total} no total · ${b.abertas} aberta(s) · ${b.em_analise} em análise · ` +
+          `${b.resolvidas} resolvida(s) · ${b.rejeitadas} rejeitada(s)`)),
+      el('progress', { max: String(maximo), value: String(b.total), 'aria-label': `${b.total} ocorrências em ${b.bairro}` })),
+  });
+
+  const tempoMedio = montarLista($('rel-tempo'), {
+    carregar: () => api('/relatorios/tempo-medio'),
+    textoVazio: 'Nenhuma categoria cadastrada.',
+    desenhar: (c) => {
+      const acimaDaMedia = c.tempo_medio_dias !== null && c.tempo_medio_dias > c.prazo_dias;
+      const alertas = [];
+      if (acimaDaMedia) alertas.push('média acima do prazo');
+      if (c.resolvidas_fora_do_prazo > 0) alertas.push(`${c.resolvidas_fora_do_prazo} resolvida(s) fora do prazo`);
+      if (c.em_atraso > 0) alertas.push(`${c.em_atraso} em atraso`);
+      return el('div', { class: 'linha' },
+        el('div', { class: 'rel-info' },
+          el('strong', {}, c.categoria),
+          el('div', { class: 'pequeno' },
+            `Prazo de ${c.prazo_dias} dias · ${c.resolvidas} resolvida(s) · ` +
+            `tempo médio: ${c.tempo_medio_dias === null ? 'sem resolvidas' : `${numeroBR(c.tempo_medio_dias)} dias`}`)),
+        el('div', { class: 'acoes' },
+          ...(alertas.length
+            ? alertas.map((a) => el('span', { class: 'selo alerta' }, a))
+            : [el('span', { class: 'selo resolvida' }, 'sem atrasos')])));
+    },
+  });
+  return Promise.all([porBairro, tempoMedio]);
+}
+
+// ---------- gestao de categorias (agente) ----------
+// O servidor valida (nome unico, prazo de 1 a 365) e bloqueia a exclusao de categoria
+// que ja tem ocorrencias (409). Aqui so mostramos a resposta.
+let editandoCategoriaId = null;
+
+function avisoCategoria(texto, sucesso = false) {
+  const p = $('msg-categoria');
+  p.className = sucesso ? 'sucesso' : 'erro';
+  mensagem(p, texto);
+}
+
+function modoEdicaoCategoria(ativo) {
+  $('titulo-form-categoria').textContent = ativo ? 'Editar categoria' : 'Nova categoria';
+  $('btn-enviar-categoria').textContent = ativo ? 'Salvar alterações' : 'Criar categoria';
+  mostrar($('btn-cancelar-categoria'), ativo);
+  if (!ativo) editandoCategoriaId = null;
+}
+
+function cancelarEdicaoCategoria() {
+  $('form-categoria').reset();
+  modoEdicaoCategoria(false);
+}
+$('btn-cancelar-categoria').addEventListener('click', () => {
+  cancelarEdicaoCategoria();
+  mensagem($('msg-categoria'), '');
+});
+
+function carregarListaCategorias() {
+  return montarLista($('lista-categorias'), {
+    carregar: () => api('/categorias'),
+    textoVazio: 'Nenhuma categoria cadastrada.',
+    desenhar: (c) => el('div', { class: 'linha' },
+      el('div', { class: 'rel-info' },
+        el('strong', {}, c.nome),
+        el('div', { class: 'pequeno' }, `Prazo de atendimento: ${c.prazo_dias} dias`)),
+      el('div', { class: 'acoes' },
+        el('button', { type: 'button', class: 'secundario pequeno-btn', onclick: () => editarCategoria(c) }, 'Editar'),
+        el('button', { type: 'button', class: 'perigo pequeno-btn', onclick: () => excluirCategoria(c) }, 'Excluir'))),
+  });
+}
+
+function editarCategoria(c) {
+  const f = $('form-categoria').elements;
+  editandoCategoriaId = c.id;
+  f.nome.value = c.nome;
+  f.prazoDias.value = c.prazo_dias;
+  modoEdicaoCategoria(true);
+  mensagem($('msg-categoria'), '');
+  $('form-categoria').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  f.nome.focus();
+}
+
+async function excluirCategoria(c) {
+  if (!confirm(`Excluir a categoria "${c.nome}"?`)) return;
+  try {
+    await api(`/categorias/${c.id}`, { metodo: 'DELETE' });
+    if (editandoCategoriaId === c.id) cancelarEdicaoCategoria();
+    avisoCategoria('Categoria excluída.', true);
+    await carregarListaCategorias();
+  } catch (e) {
+    avisoCategoria(mensagemDeErro(e)); // 409: categoria com ocorrencias
+  }
+}
+
+$('form-categoria').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  const f = new FormData(ev.target);
+  const editando = editandoCategoriaId !== null;
+  const botao = $('btn-enviar-categoria');
+  botao.disabled = true;
+  try {
+    await api(editando ? `/categorias/${editandoCategoriaId}` : '/categorias', {
+      metodo: editando ? 'PUT' : 'POST',
+      corpo: { nome: f.get('nome'), prazoDias: Number(f.get('prazoDias')) },
+    });
+    cancelarEdicaoCategoria();
+    avisoCategoria(editando ? 'Categoria atualizada.' : 'Categoria criada.', true);
+    await carregarListaCategorias();
+  } catch (e) {
+    avisoCategoria(mensagemDeErro(e)); // 400 campos, 409 nome repetido
+  } finally {
+    botao.disabled = false;
+  }
+});
+
+// ---------- editar e remover a propria ocorrencia (morador) ----------
+// O mesmo formulario serve para criar e editar: se "editandoId" esta preenchido, o envio e um PUT.
+let editandoId = null;
+
+function modoEdicao(ativo) {
+  $('titulo-form').textContent = ativo ? 'Editar ocorrência' : 'Nova ocorrência';
+  $('btn-enviar-ocorrencia').textContent = ativo ? 'Salvar alterações' : 'Registrar ocorrência';
+  mostrar($('btn-cancelar-edicao'), ativo);
+  if (!ativo) editandoId = null;
+}
+
+function iniciarEdicao(o) {
+  const f = $('form-ocorrencia').elements;
+  editandoId = o.id;
+  f.categoriaId.value = o.categoria_id;
+  f.titulo.value = o.titulo;
+  f.bairro.value = o.bairro;
+  f.endereco.value = o.endereco;
+  f.descricao.value = o.descricao;
+  modoEdicao(true);
+  mensagem($('msg-ocorrencia'), '');
+  $('bloco-morador').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  f.titulo.focus();
+}
+
+function cancelarEdicao() {
+  $('form-ocorrencia').reset();
+  modoEdicao(false);
+}
+$('btn-cancelar-edicao').addEventListener('click', () => {
+  cancelarEdicao();
+  mensagem($('msg-ocorrencia'), '');
+});
+
+async function removerOcorrencia(o) {
+  if (!confirm(`Remover a ocorrência "${o.titulo}"? Essa ação não pode ser desfeita.`)) return;
+  try {
+    await api(`/ocorrencias/${o.id}`, { metodo: 'DELETE' });
+    if (editandoId === o.id) cancelarEdicao();
+    avisoOcorrencia('Ocorrência removida.', true);
+    await carregarOcorrencias();
+  } catch (e) {
+    avisoOcorrencia(mensagemDeErro(e)); // 403 (nao e sua) ou 409 (ja nao esta aberta)
+    await carregarOcorrencias();
+  }
+}
+
+$('form-ocorrencia').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  const f = new FormData(ev.target);
+  const botao = $('btn-enviar-ocorrencia');
+  const editando = editandoId !== null;
+  botao.disabled = true;
+  try {
+    await api(editando ? `/ocorrencias/${editandoId}` : '/ocorrencias', {
+      metodo: editando ? 'PUT' : 'POST',
+      corpo: {
+        categoriaId: Number(f.get('categoriaId')),
+        titulo: f.get('titulo'),
+        descricao: f.get('descricao'),
+        bairro: f.get('bairro'),
+        endereco: f.get('endereco'),
+      },
+    });
+    cancelarEdicao();
+    avisoOcorrencia(editando ? 'Ocorrência atualizada.' : 'Ocorrência registrada com sucesso.', true);
+    await carregarOcorrencias();
+  } catch (e) {
+    // 400: detalhes dos campos; 403/409: sem permissao, nao esta mais aberta ou duplicada.
+    // O texto vem do servidor.
+    avisoOcorrencia(mensagemDeErro(e));
+  } finally {
+    botao.disabled = false;
+  }
+});
 
 // ---------- inicio ----------
 trocarAba(true);

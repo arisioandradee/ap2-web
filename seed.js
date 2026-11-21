@@ -5,11 +5,13 @@ const db = require('./dados/conexao');
 // Usuarios de teste (documentados no README). Todos os dados sao ficticios.
 const SENHA_TESTE = 'Senha123';
 
+// O banco grava datas em UTC (CURRENT_TIMESTAMP). Para o seed ficar coerente com os registros
+// reais, tambem usamos UTC: 13:00 UTC aparece como 10:00 no horario de Brasilia.
 function diasAtras(n) {
   const d = new Date();
-  d.setDate(d.getDate() - n);
-  const p = (x) => String(x).padStart(2, '0');
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} 10:00:00`;
+  d.setUTCDate(d.getUTCDate() - n);
+  d.setUTCHours(13, 0, 0, 0);
+  return d.toISOString().slice(0, 19).replace('T', ' ');
 }
 
 function popular() {

@@ -10,11 +10,21 @@ Sistema web em que **moradores registram problemas do bairro** (buraco, poste ap
 | Ator | Casos de uso |
 |---|---|
 | **Morador** | criar conta, entrar, registrar ocorrência, ver *suas* ocorrências, editar ou remover a sua enquanto estiver aberta, ver o histórico |
-| **Agente da prefeitura** | entrar, ver *todas* as ocorrências, mudar o status com comentário, ver relatórios por bairro e tempo médio de resolução |
+| **Agente da prefeitura** | entrar, ver *todas* as ocorrências (com filtros por status e bairro), mudar o status com comentário, ver relatórios por bairro e tempo médio de resolução, gerenciar as categorias e seus prazos |
+
+**Telas do front end** (`publico/`), todas com os quatro estados de tela (carregando, erro, vazio e dados):
+
+| Quem | Tela |
+|---|---|
+| Todos | login e cadastro; detalhe da ocorrência com prazo e linha do tempo do histórico |
+| Morador | formulário de nova ocorrência (que também serve para editar); lista das próprias ocorrências com editar e remover enquanto abertas |
+| Agente | abas **Ocorrências** (filtros e mudança de status com comentário), **Relatórios** e **Categorias** (criar, editar e excluir) |
+
+O front funciona no celular (layout responsivo), tem foco visível para quem usa o teclado e link "Pular para o conteúdo". A marca em `publico/img/logo.svg` é provisória: para usar a logo oficial, basta substituir esse arquivo (mantendo o nome).
 
 ## 2. Como instalar e rodar
 
-Requer **Node.js 20+**.
+Requer **Node.js 22 ou superior** (exigência do `better-sqlite3`).
 
 ```bash
 npm install
@@ -22,6 +32,8 @@ cp .env.example .env      # depois edite o .env e preencha o JWT_SECRET
 npm run seed              # cria o banco e os dados de demonstração
 npm start                 # http://localhost:3000
 ```
+
+Não é preciso instalar compilador: o arquivo `.npmrc` do projeto faz o npm usar os binários prontos que o `better-sqlite3` e o `bcrypt` já trazem. Sem ele, o `npm install` com o `package-lock.json` tenta compilar o `better-sqlite3` e falha em máquinas sem Visual Studio.
 
 Outros comandos: `npm run dev` (reinicia ao salvar) e `npm test` (testes automatizados).
 
@@ -48,23 +60,24 @@ Todos os dados são fictícios. O seed **apaga e recria** o banco.
 ## 5. Rotas da API
 
 `🔒` = exige `Authorization: Bearer <token>` (sem token → 401). Papel errado → 403.
-**Situação:** ✅ implementada · 🚧 a implementar (hoje responde 501).
+**Situação:** todas as rotas do back end estão ✅ implementadas e testadas (`npm test`). Exemplos prontos de `curl`, com o status esperado de cada um: [`docs/exemplos-curl.md`](docs/exemplos-curl.md).
 
 | Método | Rota | Papel | Respostas | Situação |
 |---|---|---|---|---|
 | POST | `/auth/cadastro` | público | 201, 400, 409 | ✅ |
 | POST | `/auth/login` | público | 200, 400, 401 | ✅ |
 | GET | `/categorias` 🔒 | qualquer | 200 | ✅ |
-| POST / PUT / DELETE | `/categorias[/:id]` 🔒 | agente | 201/200/204, 400, 403, 404, 409 | 🚧 |
+| GET | `/categorias/:id` 🔒 | qualquer | 200, 400, 404 | ✅ |
+| POST / PUT / DELETE | `/categorias[/:id]` 🔒 | agente | 201/200/204, 400, 403, 404, **409** (nome repetido ou com ocorrências) | ✅ |
 | GET | `/ocorrencias?status=&bairro=` 🔒 | morador (só as suas) / agente (todas) | 200, 400 | ✅ |
-| POST | `/ocorrencias` 🔒 | morador | 201, 400, **409** (duplicada) | 🚧 |
-| GET | `/ocorrencias/:id` 🔒 | dono / agente | 200, 403, 404 | 🚧 |
-| GET | `/ocorrencias/:id/historico` 🔒 | dono / agente | 200, 403, 404 | 🚧 |
-| PUT | `/ocorrencias/:id` 🔒 | morador (autor) | 200, 400, 403, 404, **409** (não está aberta) | 🚧 |
-| PATCH | `/ocorrencias/:id/status` 🔒 | agente | 200, 400, 403, 404, **409** (transição inválida) | 🚧 |
-| DELETE | `/ocorrencias/:id` 🔒 | morador (autor) | 204, 403, 404, **409** | 🚧 |
-| GET | `/relatorios/por-bairro` 🔒 | agente | 200, 403 | 🚧 |
-| GET | `/relatorios/tempo-medio` 🔒 | agente | 200, 403 | 🚧 |
+| POST | `/ocorrencias` 🔒 | morador | 201, 400, **409** (duplicada) | ✅ |
+| GET | `/ocorrencias/:id` 🔒 | dono / agente | 200, 400, 403, 404 | ✅ |
+| GET | `/ocorrencias/:id/historico` 🔒 | dono / agente | 200, 400, 403, 404 | ✅ |
+| PUT | `/ocorrencias/:id` 🔒 | morador (autor) | 200, 400, 403, 404, **409** (não está aberta ou duplicada) | ✅ |
+| PATCH | `/ocorrencias/:id/status` 🔒 | agente | 200, 400, 403, 404, **409** (transição inválida) | ✅ |
+| DELETE | `/ocorrencias/:id` 🔒 | morador (autor) | 204, 400, 403, 404, **409** (não está aberta) | ✅ |
+| GET | `/relatorios/por-bairro` 🔒 | agente | 200, 401, 403 | ✅ |
+| GET | `/relatorios/tempo-medio` 🔒 | agente | 200, 401, 403 | ✅ |
 
 Exemplo de corpo do `POST /ocorrencias`:
 
@@ -77,15 +90,15 @@ O `autorId` **não** é enviado: vem do token verificado.
 
 ## 6. Regras de negócio
 
-Verificadas no servidor. As marcadas com 🚧 ainda precisam ser implementadas.
+Todas verificadas no servidor (e cobertas por testes).
 
 1. ✅ **Autocadastro sempre cria `morador`:** o papel nunca é lido do corpo da requisição.
-2. ✅ **Escopo por papel:** o morador só enxerga as próprias ocorrências; o filtro vem do token.
-3. 🚧 **Sem duplicata ativa:** o mesmo morador não mantém duas ocorrências ativas (`aberta` ou `em_analise`) da mesma categoria no mesmo endereço (409). O banco já tem o índice único parcial; resolvida ou rejeitada liberam o endereço.
-4. 🚧 **Status só avança:** `aberta → em_analise → resolvida | rejeitada`. Resolvida e rejeitada são finais (409).
-5. 🚧 **Justificativa obrigatória:** rejeitar e resolver exigem comentário (400).
-6. 🚧 **Só o autor edita ou remove, e só enquanto estiver aberta** (403 / 409).
-7. 🚧 **Histórico atômico:** mudar status grava em `atualizacoes` e preenche `resolvido_em` na mesma transação.
+2. ✅ **Escopo por papel:** o morador só enxerga as próprias ocorrências (na lista, no detalhe e no histórico; trocar o `id` na URL devolve 403); o papel vem do token.
+3. ✅ **Sem duplicata ativa:** o mesmo morador não mantém duas ocorrências ativas (`aberta` ou `em_analise`) da mesma categoria no mesmo endereço (409). O endereço é normalizado antes da comparação, o serviço checa e o índice único parcial do banco é a última barreira; resolvida ou rejeitada liberam o endereço.
+4. ✅ **Status só avança:** `aberta → em_analise → resolvida | rejeitada`, e também `aberta → rejeitada` (triagem: fora da competência da prefeitura). Resolvida e rejeitada são finais; qualquer outra transição devolve 409.
+5. ✅ **Justificativa obrigatória:** rejeitar e resolver exigem comentário de pelo menos 5 caracteres (400); para `em_analise` o comentário é opcional.
+6. ✅ **Só o autor edita ou remove, e só enquanto estiver aberta** (403 / 409). Ao editar, a regra de duplicata continua valendo (ignorando a própria ocorrência). Depois que a prefeitura começa a analisar, o registro vira histórico e não muda mais.
+7. ✅ **Histórico atômico:** mudar status grava em `atualizacoes` (quem, de, para, comentário) e preenche `resolvido_em` na mesma transação. O `UPDATE ... WHERE status = ?` impede que duas mudanças simultâneas passem; se a ocorrência mudou no meio do caminho, nada é gravado (409).
 
 ## 7. Arquitetura e segurança
 
@@ -95,7 +108,8 @@ servicos/     regras de negócio (lançam ErroApp com status HTTP)
 dados/        SQL parametrizado + schema.sql
 middlewares/  autenticar (401), exigirPapel (403), tratarErros, seguranca
 publico/      front end (api.js, ui.js, app.js; quatro estados de tela)
-testes/       testes de integração (node:test)
+testes/       testes de integração (node:test, 31 testes)
+docs/         roteiro de curl da demonstração (exemplos-curl.md)
 ```
 
 - Senhas com **bcrypt**; login com mensagem única e tempo constante (não revela se o e-mail existe).
@@ -107,12 +121,42 @@ testes/       testes de integração (node:test)
 
 ## 8. Modelo de dados
 
-Veja [`dados/schema.sql`](dados/schema.sql): `usuarios`, `categorias`, `ocorrencias` e `atualizacoes` (PK/FK em tudo, `NOT NULL`, `CHECK`s e `UNIQUE`). O **JOIN** está na listagem de ocorrências (ocorrência + autor + categoria). A **agregação** (por bairro e tempo médio de resolução) está pendente nos relatórios.
+Veja [`dados/schema.sql`](dados/schema.sql): `usuarios`, `categorias`, `ocorrencias` e `atualizacoes` (PK/FK em tudo, `NOT NULL`, `CHECK`s e `UNIQUE`). O **JOIN** está na listagem de ocorrências (ocorrência + autor + categoria). As **agregações** estão nos relatórios: ocorrências por bairro e status (`GROUP BY` + `SUM(CASE ...)`) e tempo médio de resolução por categoria (`LEFT JOIN` + `AVG`), comparado ao prazo da categoria, com a contagem das que estouraram o prazo ou estão em atraso.
 
-## 9. Quem fez o quê
+**Transações** (atomicidade: ou tudo, ou nada), em `dados/ocorrenciasDados.js`:
+- `mudarStatusComHistorico`: muda o status, grava em `atualizacoes` e preenche `resolvido_em`;
+- `remover`: apaga o histórico e a ocorrência juntos.
 
-> Atualizar a cada entrega, conforme o histórico real do Git.
+## 9. Decisões de projeto
+
+| Decisão | Por quê | Alternativa e limite |
+|---|---|---|
+| **A regra de duplicata fica em duas camadas**: o serviço confere e responde 409 com mensagem clara; o índice `UNIQUE` parcial do banco é a última barreira | duas requisições simultâneas podem passar pela checagem do serviço, mas o banco nunca aceita as duas | só o serviço seria vulnerável a corrida; só o banco daria um erro sem mensagem útil |
+| **Índice parcial** (`WHERE status IN ('aberta','em_analise')`) | uma ocorrência resolvida ou rejeitada libera o endereço para uma nova | um `UNIQUE` comum bloquearia o morador para sempre |
+| **O endereço é normalizado** (minúsculas, espaços únicos) antes de comparar | `"Rua A,  10"` e `"rua a, 10"` são o mesmo lugar | `"R. A, 10"` ainda não é reconhecido como igual (aceito nesta versão) |
+| **O status só avança**; resolvida e rejeitada são finais | o histórico fica confiável e auditável; reabrir apagaria o rastro | um caso reaberto seria uma nova ocorrência |
+| **`aberta → rejeitada` é permitido** | triagem: a prefeitura pode recusar de imediato o que não é de sua competência | exigir análise antes de rejeitar atrasaria a resposta ao morador |
+| **Resolver ou rejeitar exige comentário** (mínimo de 5 caracteres) | o morador sempre recebe uma resposta ou um motivo | em análise o comentário é opcional |
+| **Histórico em tabela própria, gravado numa transação** com `UPDATE ... WHERE status = ?` | nunca existe mudança sem registro, e duas mudanças simultâneas não passam | sem a condição no `UPDATE`, a segunda sobrescreveria a primeira |
+| **O morador só edita ou remove enquanto aberta** | depois que a prefeitura começa a analisar, o registro vira histórico | permitir editar mudaria o que o agente já analisou |
+| **Categoria com ocorrências não pode ser removida** (409) | preserva o histórico e o relatório de tempo médio | desativar a categoria seria a evolução natural |
+| **Cada categoria tem um prazo de atendimento** (`prazo_dias`) | permite medir "fora do prazo" e "em atraso" nos relatórios | prazos em dias úteis ficam como melhoria |
+| **O papel vem do token**; o autocadastro sempre cria `morador` | o cliente nunca escolhe o próprio papel; agentes são criados pelo seed ou por administração | um painel de administração criaria agentes pela interface |
+| **403 (e não 404) para a ocorrência de outro morador** | a resposta explica o motivo e é fácil de demonstrar e testar | 404 esconderia até a existência do `id` (mais privado, menos claro) |
+| **JWT de 1 hora, sem refresh token** | simples e suficiente para o escopo; expirou, volta ao login | access curto + refresh revogável seria o ideal em produção |
+| **Token em `localStorage`** | simples para um front sem framework | cookie `HttpOnly` evita roubo por XSS, mas exigiria proteção contra CSRF; aqui o risco de XSS é reduzido por `textContent` e CSP |
+| **Datas em UTC no banco**, convertidas para o horário local no front | evita erro de fuso e deixa os relatórios coerentes | |
+| **Front em HTML, CSS e JS puros (módulos)**, sem framework | o foco é a integração com a API e os quatro estados de tela, com poucas dependências | um framework ajudaria em telas mais complexas |
+| **CSP `default-src 'self'`** e nenhum estilo ou script inline | bloqueia scripts injetados e força o código a ficar em arquivos | |
+| **SQLite** (`better-sqlite3`) | zero configuração, roda 100% local e a API síncrona simplifica as transações | um único escritor por vez; para produção, PostgreSQL |
+| **`.npmrc` com `ignore-scripts=true`** | o teste do zero mostrou que, com o `package-lock.json`, o npm tentava compilar o `better-sqlite3` e falhava sem compilador; os binários prontos já vêm no pacote | remover o `package-lock.json` também resolveria, mas perderia as versões fixas |
+
+**Limitações conhecidas:** sem paginação das listas, sem limite de tentativas de login, só HTTP local (HTTPS apenas na publicação), e nenhuma integração com sistemas reais da prefeitura (é uma prova de conceito).
+
+## 10. Quem fez o quê
+
+Projeto individual.
 
 | Pessoa | Áreas |
 |---|---|
-| **Arisio Soares Andrade Filho** | Estrutura inicial do projeto e organização em camadas (`rotas`, `servicos`, `dados`, `middlewares`, `publico`); modelo de dados (`schema.sql`) e dados de demonstração (`seed.js`); autenticação com bcrypt e JWT, controle de papéis (401/403) e tratamento centralizado de erros; listagem de ocorrências (JOIN) e categorias; base do front end (login, cadastro, lista com os quatro estados de tela); testes de integração iniciais; README e checklist do projeto |
+| **Arisio Soares Andrade Filho** | Todo o projeto: modelagem do banco (`schema.sql`) e dados de demonstração (`seed.js`); organização em camadas; autenticação com bcrypt e JWT, papéis (401/403) e erros centralizados; API de ocorrências (criar, listar, detalhe, histórico, editar, remover e mudar status em transação), de categorias e de relatórios com agregação; front end completo (login, formulário, painel do agente, detalhe com linha do tempo, relatórios, categorias, layout responsivo); 31 testes de integração; documentação (README e roteiro de `curl`) |

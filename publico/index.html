@@ -3,19 +3,29 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0f766e">
+  <meta name="description" content="Zela: moradores registram problemas do bairro e a prefeitura acompanha e responde.">
   <title>Zela — Ocorrências do bairro</title>
+  <link rel="icon" href="img/logo.svg" type="image/svg+xml">
   <link rel="stylesheet" href="css/estilo.css">
 </head>
 <body>
+  <a class="pular" href="#conteudo">Pular para o conteúdo</a>
   <header class="topo">
-    <h1>Zela</h1>
+    <div class="marca">
+      <img src="img/logo.svg" alt="" width="36" height="36">
+      <div>
+        <h1>Zela</h1>
+        <small>Ocorrências do bairro</small>
+      </div>
+    </div>
     <div id="usuario-barra" hidden>
       <span id="usuario-nome"></span>
       <button id="btn-sair" class="secundario">Sair</button>
     </div>
   </header>
 
-  <main>
+  <main id="conteudo" tabindex="-1">
     <p id="aviso-global" class="aviso" role="alert" hidden></p>
 
     <!-- LOGIN / CADASTRO -->
@@ -43,13 +53,98 @@
 
     <!-- APLICACAO LOGADA -->
     <section id="tela-app" hidden>
-      <div class="cartao">
+      <!-- Navegacao do agente -->
+      <nav id="nav-agente" class="abas" aria-label="Seções do painel" hidden>
+        <button type="button" class="aba ativa" data-visao="ocorrencias">Ocorrências</button>
+        <button type="button" class="aba" data-visao="relatorios">Relatórios</button>
+        <button type="button" class="aba" data-visao="categorias">Categorias</button>
+      </nav>
+
+      <div id="visao-ocorrencias">
+      <!-- Somente morador -->
+      <div id="bloco-morador" class="cartao" hidden>
+        <h2 id="titulo-form">Nova ocorrência</h2>
+        <form id="form-ocorrencia" class="grade">
+          <label>Categoria <select name="categoriaId" id="sel-categoria" required></select></label>
+          <label>Título <input name="titulo" required minlength="5" maxlength="100" placeholder="Ex.: Buraco grande na rua"></label>
+          <label>Bairro <input name="bairro" required minlength="2" maxlength="60"></label>
+          <label>Endereço <input name="endereco" required minlength="5" maxlength="150" placeholder="Rua, número"></label>
+          <label class="larga">Descrição
+            <textarea name="descricao" required minlength="10" maxlength="1000" rows="3"
+              placeholder="Descreva o problema com detalhes"></textarea></label>
+          <div class="acoes larga">
+            <button type="submit" id="btn-enviar-ocorrencia">Registrar ocorrência</button>
+            <button type="button" id="btn-cancelar-edicao" class="secundario" hidden>Cancelar edição</button>
+          </div>
+        </form>
+        <p id="msg-ocorrencia" role="alert" hidden></p>
+      </div>
+
+      <!-- Somente agente -->
+      <div id="bloco-agente" class="cartao" hidden>
+        <h2>Filtros</h2>
+        <form id="form-filtros" class="grade">
+          <label>Status
+            <select id="filtro-status">
+              <option value="">Todos</option>
+              <option value="aberta">Aberta</option>
+              <option value="em_analise">Em análise</option>
+              <option value="resolvida">Resolvida</option>
+              <option value="rejeitada">Rejeitada</option>
+            </select></label>
+          <label>Bairro <select id="filtro-bairro"><option value="">Todos</option></select></label>
+          <button type="button" id="btn-limpar-filtros" class="secundario">Limpar filtros</button>
+        </form>
+        <p id="msg-agente" role="alert" hidden></p>
+      </div>
+
+      <div id="cartao-lista" class="cartao">
         <h2 id="titulo-ocorrencias">Ocorrências</h2>
         <div id="lista-ocorrencias" class="lista"></div>
       </div>
 
-      <!-- TODO (morador): formulario "Nova ocorrencia" (POST /ocorrencias). -->
-      <!-- TODO (agente): mudar status com comentario e relatorios (por bairro, tempo medio). -->
+      <!-- Detalhe de uma ocorrencia (substitui a lista enquanto aberto) -->
+      <div id="bloco-detalhe" class="cartao" hidden>
+        <button type="button" id="btn-voltar" class="secundario pequeno-btn">← Voltar para a lista</button>
+        <div id="detalhe-conteudo"></div>
+        <h3>Histórico</h3>
+        <div id="linha-do-tempo" class="lista"></div>
+      </div>
+
+      </div>
+
+      <!-- Relatorios (agente) -->
+      <div id="visao-relatorios" hidden>
+        <div class="cartao">
+          <h2>Ocorrências por bairro</h2>
+          <div id="rel-bairros" class="lista"></div>
+        </div>
+        <div class="cartao">
+          <h2>Tempo médio de resolução por categoria</h2>
+          <p class="pequeno">Compara a média de dias das ocorrências resolvidas com o prazo da categoria. "Em atraso" são as ainda abertas que já passaram do prazo.</p>
+          <div id="rel-tempo" class="lista"></div>
+        </div>
+      </div>
+
+      <!-- Categorias (agente) -->
+      <div id="visao-categorias" hidden>
+        <div class="cartao">
+          <h2 id="titulo-form-categoria">Nova categoria</h2>
+          <form id="form-categoria" class="grade">
+            <label>Nome <input name="nome" required minlength="2" maxlength="60" placeholder="Ex.: Calçada quebrada"></label>
+            <label>Prazo de atendimento (dias) <input name="prazoDias" type="number" required min="1" max="365" step="1"></label>
+            <div class="acoes">
+              <button type="submit" id="btn-enviar-categoria">Criar categoria</button>
+              <button type="button" id="btn-cancelar-categoria" class="secundario" hidden>Cancelar edição</button>
+            </div>
+          </form>
+          <p id="msg-categoria" role="alert" hidden></p>
+        </div>
+        <div class="cartao">
+          <h2>Categorias cadastradas</h2>
+          <div id="lista-categorias" class="lista"></div>
+        </div>
+      </div>
     </section>
   </main>
 
