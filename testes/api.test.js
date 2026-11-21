@@ -10,6 +10,7 @@ const app = require('../app');
 const popular = require('../seed');
 const db = require('../dados/conexao'); // mesmo banco em memoria usado pelo app
 const ocorrenciasDados = require('../dados/ocorrenciasDados');
+const limitarLogin = require('../middlewares/limitarLogin');
 
 let servidor;
 let base;
@@ -82,6 +83,51 @@ test('cadastro com e-mail repetido -> 409; senha fraca -> 400', async () => {
     corpo: { nome: 'Fulano', email: 'f@x.test', senha: '123' },
   });
   assert.strictEqual(fraca.status, 400);
+});
+
+// ----------------------------------------------------------------- limite de tentativas de login
+const tentarLogin = (email, senha) =>
+  fetch(`${base}/auth/login`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, senha }),
+  });
+
+test('login: 5 falhas no mesmo e-mail bloqueiam (429 + Retry-After), mesmo com a senha certa', async () => {
+  limitarLogin.reiniciar();
+  await chamar('POST', '/auth/cadastro', { corpo: { nome: 'Bloqueada', email: 'bloqueio@bairro.test', senha: 'Senha1234' } });
+  for (let i = 0; i < 5; i++) assert.strictEqual((await tentarLogin('bloqueio@bairro.test', 'errada123')).status, 401);
+
+  const bloqueado = await tentarLogin('bloqueio@bairro.test', 'Senha1234'); // senha CERTA, mas ja bloqueado
+  assert.strictEqual(bloqueado.status, 429);
+  assert.ok(Number(bloqueado.headers.get('retry-after')) > 0);
+  assert.match((await bloqueado.json()).erro, /Muitas tentativas/);
+
+  // outro e-mail nao e afetado
+  assert.strictEqual((await tentarLogin('maria@bairro.test', 'Senha123')).status, 200);
+  limitarLogin.reiniciar();
+});
+
+test('login: e-mail inexistente tambem bloqueia (nao revela quem tem conta)', async () => {
+  limitarLogin.reiniciar();
+  for (let i = 0; i < 5; i++) assert.strictEqual((await tentarLogin('fantasma@bairro.test', 'qualquer123')).status, 401);
+  assert.strictEqual((await tentarLogin('fantasma@bairro.test', 'qualquer123')).status, 429);
+  limitarLogin.reiniciar();
+});
+
+test('login: acertar a senha zera o contador de falhas do e-mail', async () => {
+  limitarLogin.reiniciar();
+  for (let i = 0; i < 4; i++) assert.strictEqual((await tentarLogin('joao@bairro.test', 'errada123')).status, 401);
+  assert.strictEqual((await tentarLogin('joao@bairro.test', 'Senha123')).status, 200); // zera
+  for (let i = 0; i < 4; i++) assert.strictEqual((await tentarLogin('joao@bairro.test', 'errada123')).status, 401);
+  assert.strictEqual((await tentarLogin('joao@bairro.test', 'Senha123')).status, 200); // ainda nao bloqueou
+  limitarLogin.reiniciar();
+});
+
+test('login: 20 falhas do mesmo IP (e-mails diferentes) bloqueiam o IP (429)', async () => {
+  limitarLogin.reiniciar();
+  for (let i = 0; i < limitarLogin.MAX_POR_IP; i++)
+    assert.strictEqual((await tentarLogin(`alvo${i}@bairro.test`, 'errada123')).status, 401);
+  assert.strictEqual((await tentarLogin('outro@bairro.test', 'errada123')).status, 429);
+  limitarLogin.reiniciar();
 });
 
 // ----------------------------------------------------------------- exemplos prontos

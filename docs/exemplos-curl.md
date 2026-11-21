@@ -26,6 +26,20 @@ auth() { echo "Authorization: Bearer $1"; }
 | `curl -i $B/relatorios/por-bairro -H "$(auth $MARIA)"` | **403** (morador numa rota de agente) |
 | `curl -i -X POST $B/auth/login -H "$J" -d '{"email":"maria@bairro.test","senha":"errada123"}'` | **401** (mensagem única, não revela se o e-mail existe) |
 
+### Limite de tentativas de login (429)
+
+```bash
+# 6 tentativas erradas seguidas para o mesmo e-mail: as 5 primeiras dão 401, a 6a dá 429
+for i in 1 2 3 4 5 6; do
+  curl -s -o /dev/null -w "$i -> %{http_code}\n" -X POST $B/auth/login -H "$J" \
+    -d '{"email":"joao@bairro.test","senha":"errada123"}'
+done
+# agora até a senha CERTA é recusada, com o tempo de espera no cabeçalho Retry-After
+curl -i -X POST $B/auth/login -H "$J" -d '{"email":"joao@bairro.test","senha":"Senha123"}'   # 429
+```
+
+> O bloqueio dura 15 minutos e fica na memória do servidor: para repetir o roteiro, reinicie o servidor (`npm start`).
+
 ## A regra principal: ocorrência duplicada (409)
 
 ```bash
