@@ -245,8 +245,36 @@ test('transacao: se o status mudou no meio do caminho, nada e gravado (nem histo
   assert.strictEqual(db.prepare('SELECT status FROM ocorrencias WHERE id = 2').get().status, 'em_analise');
 });
 
+// ----------------------------------------------------------------- GET /ocorrencias/:id e /historico
+// Seed: Maria (id 2) e dona das ocorrencias 1, 2 e 5; Joao (id 3) das 3 e 4.
+test('GET /ocorrencias/:id: dono 200, outro morador 403, agente 200, inexistente 404', async () => {
+  const maria = await logar('maria@bairro.test');
+  const joao = await logar('joao@bairro.test');
+  const agente = await logar('agente@prefeitura.test');
+  const dela = await chamar('GET', '/ocorrencias/1', { token: maria });
+  assert.strictEqual(dela.status, 200);
+  assert.strictEqual(dela.corpo.autor_nome, 'Maria Moradora');
+  assert.strictEqual((await chamar('GET', '/ocorrencias/1', { token: joao })).status, 403);
+  assert.strictEqual((await chamar('GET', '/ocorrencias/1', { token: agente })).status, 200);
+  assert.strictEqual((await chamar('GET', '/ocorrencias/9999', { token: maria })).status, 404);
+  assert.strictEqual((await chamar('GET', '/ocorrencias/abc', { token: maria })).status, 400);
+});
+
+test('GET /ocorrencias/:id/historico: ordenado, com o agente; so o dono ou o agente veem', async () => {
+  const joao = await logar('joao@bairro.test');
+  const r = await chamar('GET', '/ocorrencias/4/historico', { token: joao }); // seed: 2 mudancas
+  assert.strictEqual(r.status, 200);
+  assert.deepStrictEqual(
+    r.corpo.map((h) => [h.status_anterior, h.status_novo]),
+    [['aberta', 'em_analise'], ['em_analise', 'resolvida']]
+  );
+  assert.strictEqual(r.corpo[1].agente_nome, 'Carla Agente');
+  assert.strictEqual((await chamar('GET', '/ocorrencias/4/historico', { token: await logar('maria@bairro.test') })).status, 403);
+  assert.strictEqual((await chamar('GET', '/ocorrencias/4/historico', { token: await logar('agente@prefeitura.test') })).status, 200);
+  assert.strictEqual((await chamar('GET', '/ocorrencias/9999/historico', { token: joao })).status, 404);
+});
+
 // ----------------------------------------------------------------- pendentes
 // Quando uma funcionalidade ficar pronta, troque o test.todo por test() e escreva o teste.
 test.todo('REGRA: so o autor edita/remove, e somente se aberta -> 403 / 409');
-test.todo('GET /ocorrencias/:id de outro morador -> 403');
 test.todo('relatorios (agregacao): por bairro e tempo medio por categoria');

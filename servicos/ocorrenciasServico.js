@@ -104,6 +104,25 @@ function mudarStatus(usuario, id, corpo) {
   return ocorrencias.buscarPorId(id);
 }
 
+// Busca a ocorrencia e confere o acesso: 404 se nao existe; 403 se o morador tenta
+// ver a ocorrencia de outra pessoa (o agente ve todas). O papel vem do TOKEN.
+function buscarComAcesso(usuario, id) {
+  const o = ocorrencias.buscarPorId(id);
+  if (!o) throw new ErroApp(404, 'Ocorrência não encontrada');
+  if (usuario.papel === 'morador' && o.autor_id !== usuario.sub)
+    throw new ErroApp(403, 'Você só pode ver as suas próprias ocorrências');
+  return o;
+}
+
+// GET /ocorrencias/:id
+const obter = (usuario, id) => buscarComAcesso(usuario, id);
+
+// GET /ocorrencias/:id/historico (mesma regra de acesso)
+function historico(usuario, id) {
+  buscarComAcesso(usuario, id);
+  return ocorrencias.historico(id);
+}
+
 // ---------------------------------------------------------------------------
 // PENDENTE: as funcoes abaixo ainda nao foram implementadas (respondem 501).
 // ---------------------------------------------------------------------------
@@ -115,11 +134,6 @@ function atualizar(_usuario, _id, _corpo) { naoImplementado(); }
 // DELETE /ocorrencias/:id (morador)
 // - REGRA: so o autor remove (403) e somente se estiver "aberta" (409)
 function remover(_usuario, _id) { naoImplementado(); }
-
-// GET /ocorrencias/:id e GET /ocorrencias/:id/historico
-// - morador so ve a propria (403 para as de outros); agente ve todas
-function obter(_usuario, _id) { naoImplementado(); }
-function historico(_usuario, _id) { naoImplementado(); }
 
 // GET /relatorios/por-bairro e GET /relatorios/tempo-medio (agente)
 // - AGREGACAO: GROUP BY bairro/status e media de (resolvido_em - criado_em) por categoria,

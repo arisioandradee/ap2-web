@@ -58,8 +58,8 @@ Todos os dados são fictícios. O seed **apaga e recria** o banco.
 | POST / PUT / DELETE | `/categorias[/:id]` 🔒 | agente | 201/200/204, 400, 403, 404, 409 | 🚧 |
 | GET | `/ocorrencias?status=&bairro=` 🔒 | morador (só as suas) / agente (todas) | 200, 400 | ✅ |
 | POST | `/ocorrencias` 🔒 | morador | 201, 400, **409** (duplicada) | ✅ |
-| GET | `/ocorrencias/:id` 🔒 | dono / agente | 200, 403, 404 | 🚧 |
-| GET | `/ocorrencias/:id/historico` 🔒 | dono / agente | 200, 403, 404 | 🚧 |
+| GET | `/ocorrencias/:id` 🔒 | dono / agente | 200, 400, 403, 404 | ✅ |
+| GET | `/ocorrencias/:id/historico` 🔒 | dono / agente | 200, 400, 403, 404 | ✅ |
 | PUT | `/ocorrencias/:id` 🔒 | morador (autor) | 200, 400, 403, 404, **409** (não está aberta) | 🚧 |
 | PATCH | `/ocorrencias/:id/status` 🔒 | agente | 200, 400, 403, 404, **409** (transição inválida) | ✅ |
 | DELETE | `/ocorrencias/:id` 🔒 | morador (autor) | 204, 403, 404, **409** | 🚧 |
@@ -80,7 +80,7 @@ O `autorId` **não** é enviado: vem do token verificado.
 Verificadas no servidor. As marcadas com 🚧 ainda precisam ser implementadas.
 
 1. ✅ **Autocadastro sempre cria `morador`:** o papel nunca é lido do corpo da requisição.
-2. ✅ **Escopo por papel:** o morador só enxerga as próprias ocorrências; o filtro vem do token.
+2. ✅ **Escopo por papel:** o morador só enxerga as próprias ocorrências (na lista, no detalhe e no histórico; trocar o `id` na URL devolve 403); o papel vem do token.
 3. ✅ **Sem duplicata ativa:** o mesmo morador não mantém duas ocorrências ativas (`aberta` ou `em_analise`) da mesma categoria no mesmo endereço (409). O endereço é normalizado antes da comparação, o serviço checa e o índice único parcial do banco é a última barreira; resolvida ou rejeitada liberam o endereço.
 4. ✅ **Status só avança:** `aberta → em_analise → resolvida | rejeitada`, e também `aberta → rejeitada` (triagem: fora da competência da prefeitura). Resolvida e rejeitada são finais; qualquer outra transição devolve 409.
 5. ✅ **Justificativa obrigatória:** rejeitar e resolver exigem comentário de pelo menos 5 caracteres (400); para `em_analise` o comentário é opcional.
