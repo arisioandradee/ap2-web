@@ -17,8 +17,8 @@ Sistema web em que **moradores registram problemas do bairro** (buraco, poste ap
 | Quem | Tela |
 |---|---|
 | Todos | **entrar** e **criar conta**, em tela dividida (vitrine do sistema com ondas animadas de um lado, formulário do outro; no celular a vitrine vira uma faixa no topo), com olho para mostrar a senha, requisitos da senha marcados enquanto se digita, botão com "carregando" e avisos de erro do servidor; detalhe da ocorrência com prazo e linha do tempo do histórico |
-| Morador | menu **Minhas ocorrências** (lista com editar e remover enquanto abertas) e **Nova ocorrência** (o mesmo formulário serve para editar) |
-| Agente | menu **Ocorrências** (filtros e mudança de status com comentário), **Relatórios**, **Categorias** (criar, editar e excluir) e **Agentes** (cadastrar e listar) |
+| Morador | **Minha visão geral** (só os números das próprias ocorrências), menu **Minhas ocorrências** (lista com editar e remover enquanto abertas) e **Nova ocorrência** (o mesmo formulário serve para editar) |
+| Agente | **Visão geral** (indicadores e gráficos: rosca por status, por categoria e criadas × resolvidas por dia), menu **Ocorrências** (filtros e mudança de status com comentário), **Relatórios** (barras empilhadas por bairro e tempo médio contra o prazo), **Categorias** (criar, editar e excluir) e **Agentes** (cadastrar e listar) |
 
 **Navegação da área logada:** barra do topo com a marca, o nome da seção e o **avatar do usuário no canto superior direito** (painel com nome, e-mail, papel e **Sair**); **menu lateral** só com as opções de cada papel, em grupos (agente: Atendimento, Análise e Administração; morador: Ocorrências). No computador o menu pode ser **recolhido** (só ícones; a escolha fica guardada no navegador); no celular ele vira uma **gaveta** aberta pelo botão de menu e fechada ao escolher uma opção, tocar no fundo ou apertar Esc.
 
@@ -180,4 +180,4 @@ Projeto individual.
 
 | Pessoa | Áreas |
 |---|---|
-| **Arisio Soares Andrade Filho** | Todo o projeto: modelagem do banco (`schema.sql`) e dados de demonstração (`seed.js`); organização em camadas; autenticação com bcrypt e JWT, papéis (401/403) e erros centralizados; API de ocorrências (criar, listar, detalhe, histórico, editar, remover e mudar status em transação), de categorias e de relatórios com agregação; front end completo (login, formulário, painel do agente, detalhe com linha do tempo, relatórios, categorias, agentes, paginação, layout responsivo); limite de tentativas de login; 87 testes automatizados (API e front); documentação (README e roteiro de `curl`) |
+| **Arisio Soares Andrade Filho** | Todo o projeto: modelagem do banco (`schema.sql`) e dados de demonstração (`seed.js`); organização em camadas; autenticação com bcrypt e JWT, papéis (401/403) e erros centralizados; API de ocorrências (criar, listar, detalhe, histórico, editar, remover e mudar status em transação), de categorias e de relatórios com agregação; front end completo (login, formulário, painel do agente, detalhe com linha do tempo, relatórios, categorias, agentes, paginação, layout responsivo); limite de tentativas de login; 101 testes automatizados (API e front); documentação (README e roteiro de `curl`) |

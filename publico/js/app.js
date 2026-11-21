@@ -1,6 +1,7 @@
 import { api, sessao, mensagemDeErro } from './api.js';
-import { el, mostrar, mensagem, montarLista } from './ui.js';
+import { el, mostrar, mensagem, montarLista, estadoCarregando, estadoVazio, estadoErro } from './ui.js';
 import { icone } from './icones.js';
+import { rosca, linhas, barras, barrasEmpilhadas, metas, legenda } from './graficos.js';
 import {
   ROTULO_STATUS, ROTULO_PAPEL, iniciaisDe, formatarData, formatarDataHora, descreverPrazo, numeroBR,
 } from './formatar.js';
@@ -57,7 +58,8 @@ function atualizarTela() {
   mostrar($('bloco-agente'), usuario.papel === 'agente');
   mostrar($('nav-agente'), usuario.papel === 'agente');
   mostrar($('nav-morador'), usuario.papel === 'morador');
-  mostrarVisao('ocorrencias');
+  mostrarVisao('geral');
+  carregarGeral();
   if (usuario.papel === 'morador') carregarCategorias();
   if (usuario.papel === 'agente') {
     $('filtro-status').value = '';
@@ -79,10 +81,11 @@ $('btn-sair').addEventListener('click', () => {
 });
 
 // ---------- menu lateral: secoes, gaveta (celular), recolher e painel do usuario ----------
-const VISOES = ['ocorrencias', 'nova', 'relatorios', 'categorias', 'agentes'];
+const VISOES = ['geral', 'ocorrencias', 'nova', 'relatorios', 'categorias', 'agentes'];
 
 function tituloDaVisao(nome) {
   const agente = sessao.usuario?.papel === 'agente';
+  if (nome === 'geral') return 'Visão geral';
   if (nome === 'ocorrencias') return agente ? 'Ocorrências' : 'Minhas ocorrências';
   if (nome === 'nova') return editandoId !== null ? 'Editar ocorrência' : 'Nova ocorrência';
   return { relatorios: 'Relatórios', categorias: 'Categorias', agentes: 'Agentes' }[nome];
@@ -112,6 +115,7 @@ function irPara(nome) {
   if (nome === 'nova') cancelarEdicao(); // pelo menu e sempre uma ocorrencia nova
   mostrarVisao(nome);
   window.scrollTo(0, 0);
+  if (nome === 'geral') carregarGeral();
   if (nome === 'ocorrencias') voltarParaLista(); // fecha o detalhe, se estiver aberto
   if (nome === 'nova') {
     mensagem($('msg-ocorrencia'), '');
@@ -520,6 +524,66 @@ function avisoLista(texto, sucesso = false) {
   mensagem(p, texto);
 }
 
+
+// ---------- visao geral: numeros e graficos (agente ve tudo; morador ve so o que e dele) ----------
+const CLASSES_STATUS = ['aberta', 'em_analise', 'resolvida', 'rejeitada'];
+
+function cartaoKpi(classe, nomeIcone, numero, rotulo) {
+  return el('div', { class: `kpi ${classe}` },
+    el('div', { class: 'kpi-icone' }, icone(nomeIcone, 20)),
+    el('div', {}, el('strong', { class: 'kpi-numero' }, String(numero)), el('span', { class: 'kpi-rotulo' }, rotulo)));
+}
+
+function cartaoGrafico(titulo, subtitulo, ...conteudo) {
+  return el('div', { class: 'cartao cartao-grafico' },
+    el('h2', {}, titulo), subtitulo ? el('p', { class: 'cartao-sub' }, subtitulo) : '', ...conteudo);
+}
+
+export function montarVisaoGeral(resumo, serie, agente) {
+  const frag = document.createDocumentFragment();
+  const p = resumo.porStatus;
+  frag.append(el('div', { class: 'kpis' },
+    cartaoKpi('', 'lista', resumo.total, agente ? 'ocorrências no total' : 'registradas por você'),
+    cartaoKpi('aberta', 'pino', p.aberta, 'abertas'),
+    cartaoKpi('em_analise', 'relogio', p.em_analise, 'em análise'),
+    cartaoKpi('resolvida', 'ok', p.resolvida, 'resolvidas'),
+    cartaoKpi('atraso', 'alerta', resumo.emAtraso, 'em atraso'),
+    cartaoKpi('', 'tendencia', resumo.tempoMedioDias === null ? '—' : numeroBR(resumo.tempoMedioDias), 'dias, tempo médio')));
+
+  const fatias = CLASSES_STATUS.map((c) => ({ rotulo: ROTULO_STATUS[c], valor: p[c], classe: c }));
+  const paineis = el('div', { class: 'paineis' });
+  paineis.append(cartaoGrafico('Situação das ocorrências', 'Como estão distribuídas agora.',
+    el('div', { class: 'rosca-bloco' }, rosca(fatias), legenda(fatias))));
+  paineis.append(cartaoGrafico('Por categoria', 'Quantidade de ocorrências em cada tipo de problema.',
+    resumo.porCategoria.length
+      ? barras(resumo.porCategoria.map((c) => ({ rotulo: c.categoria, valor: c.total })))
+      : estadoVazio('Nenhuma categoria cadastrada.')));
+  paineis.append(el('div', { class: 'painel-largo' }, cartaoGrafico(
+    `Últimos ${serie.length} dias`, 'Ocorrências criadas e resolvidas por dia.',
+    linhas(serie),
+    legenda([{ rotulo: 'Criadas', classe: 'criadas' }, { rotulo: 'Resolvidas', classe: 'resolvidas' }], { horizontal: true }),
+  )));
+  frag.append(paineis);
+  return frag;
+}
+
+async function carregarGeral() {
+  const agente = sessao.usuario?.papel === 'agente';
+  $('geral-titulo').textContent = agente ? 'Visão geral' : 'Minha visão geral';
+  $('geral-desc').textContent = agente
+    ? 'Um retrato do atendimento da prefeitura: status, prazos e ritmo das últimas semanas.'
+    : 'Um resumo das ocorrências que você registrou e do que a prefeitura já resolveu.';
+  const alvo = $('geral-conteudo');
+  alvo.replaceChildren(estadoCarregando(3, 'esqueleto-bloco'));
+  try {
+    const [resumo, serie] = await Promise.all([api('/ocorrencias/resumo'), api('/ocorrencias/serie?dias=30')]);
+    alvo.replaceChildren(montarVisaoGeral(resumo, serie, agente));
+  } catch (e) {
+    alvo.replaceChildren(estadoErro(e.message, carregarGeral));
+  }
+}
+$('btn-geral-atualizar').addEventListener('click', carregarGeral);
+
 // ---------- relatorios (agente) ----------
 function carregarRelatorios() {
   let maximo = 1;
@@ -527,6 +591,14 @@ function carregarRelatorios() {
     carregar: async () => {
       const linhas = await api('/relatorios/por-bairro');
       maximo = Math.max(1, ...linhas.map((l) => l.total));
+      $('rel-grafico-bairros').replaceChildren(
+        barrasEmpilhadas(linhas.map((l) => ({ rotulo: l.bairro, partes: [
+          { rotulo: 'aberta(s)', valor: l.abertas, classe: 'aberta' },
+          { rotulo: 'em análise', valor: l.em_analise, classe: 'em_analise' },
+          { rotulo: 'resolvida(s)', valor: l.resolvidas, classe: 'resolvida' },
+          { rotulo: 'rejeitada(s)', valor: l.rejeitadas, classe: 'rejeitada' },
+        ] }))),
+        legenda(CLASSES_STATUS.map((c) => ({ rotulo: ROTULO_STATUS[c], classe: c })), { horizontal: true }));
       return linhas;
     },
     textoVazio: 'Ainda não há ocorrências para o relatório.',
@@ -535,12 +607,17 @@ function carregarRelatorios() {
         el('strong', {}, b.bairro),
         el('div', { class: 'pequeno' },
           `${b.total} no total · ${b.abertas} aberta(s) · ${b.em_analise} em análise · ` +
-          `${b.resolvidas} resolvida(s) · ${b.rejeitadas} rejeitada(s)`)),
-      el('progress', { max: String(maximo), value: String(b.total), 'aria-label': `${b.total} ocorrências em ${b.bairro}` })),
+          `${b.resolvidas} resolvida(s) · ${b.rejeitadas} rejeitada(s)`))),
   });
 
   const tempoMedio = montarLista($('rel-tempo'), {
-    carregar: () => api('/relatorios/tempo-medio'),
+    carregar: async () => {
+      const cats = await api('/relatorios/tempo-medio');
+      $('rel-grafico-tempo').replaceChildren(
+        metas(cats.map((c) => ({ rotulo: c.categoria, valor: c.tempo_medio_dias, meta: c.prazo_dias }))),
+        legenda([{ rotulo: 'Dentro do prazo', classe: 'resolvida' }, { rotulo: 'Acima do prazo', classe: 'rejeitada' }], { horizontal: true }));
+      return cats;
+    },
     textoVazio: 'Nenhuma categoria cadastrada.',
     desenhar: (c) => {
       const acimaDaMedia = c.tempo_medio_dias !== null && c.tempo_medio_dias > c.prazo_dias;
