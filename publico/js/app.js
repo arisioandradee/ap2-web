@@ -26,6 +26,8 @@ function atualizarTela() {
 
   mostrar($('bloco-detalhe'), false); // sempre comeca na lista
   mostrar($('cartao-lista'), true);
+  cancelarEdicao();
+  mensagem($('msg-ocorrencia'), '');
   $('usuario-nome').textContent = `${usuario.nome} (${usuario.papel})`;
   $('titulo-ocorrencias').textContent =
     usuario.papel === 'agente' ? 'Todas as ocorrências' : 'Minhas ocorrências';
@@ -127,6 +129,14 @@ function desenharOcorrencia(o, agente) {
         `${o.categoria_nome} · ${o.bairro} · ${o.endereco} · ${formatarData(o.criado_em)}` +
         (agente ? ` · ${o.autor_nome}` : ''))),
     el('span', { class: `selo ${o.status}` }, ROTULO_STATUS[o.status] || o.status));
+
+  // Morador: so pode alterar a propria ocorrencia enquanto aberta. O servidor confere
+  // (403 se nao for dele, 409 se ja nao estiver aberta); o botao so evita o clique inutil.
+  if (!agente && o.status === 'aberta') {
+    linha.append(el('div', { class: 'acoes' },
+      el('button', { type: 'button', class: 'secundario pequeno-btn', onclick: () => iniciarEdicao(o) }, 'Editar'),
+      el('button', { type: 'button', class: 'perigo pequeno-btn', onclick: () => removerOcorrencia(o) }, 'Remover')));
+  }
 
   const acoes = agente ? ACOES_AGENTE[o.status] : null;
   if (acoes) {
@@ -301,14 +311,62 @@ function avisoOcorrencia(texto, sucesso = false) {
   mensagem(p, texto);
 }
 
+// ---------- editar e remover a propria ocorrencia (morador) ----------
+// O mesmo formulario serve para criar e editar: se "editandoId" esta preenchido, o envio e um PUT.
+let editandoId = null;
+
+function modoEdicao(ativo) {
+  $('titulo-form').textContent = ativo ? 'Editar ocorrência' : 'Nova ocorrência';
+  $('btn-enviar-ocorrencia').textContent = ativo ? 'Salvar alterações' : 'Registrar ocorrência';
+  mostrar($('btn-cancelar-edicao'), ativo);
+  if (!ativo) editandoId = null;
+}
+
+function iniciarEdicao(o) {
+  const f = $('form-ocorrencia').elements;
+  editandoId = o.id;
+  f.categoriaId.value = o.categoria_id;
+  f.titulo.value = o.titulo;
+  f.bairro.value = o.bairro;
+  f.endereco.value = o.endereco;
+  f.descricao.value = o.descricao;
+  modoEdicao(true);
+  mensagem($('msg-ocorrencia'), '');
+  $('bloco-morador').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  f.titulo.focus();
+}
+
+function cancelarEdicao() {
+  $('form-ocorrencia').reset();
+  modoEdicao(false);
+}
+$('btn-cancelar-edicao').addEventListener('click', () => {
+  cancelarEdicao();
+  mensagem($('msg-ocorrencia'), '');
+});
+
+async function removerOcorrencia(o) {
+  if (!confirm(`Remover a ocorrência "${o.titulo}"? Essa ação não pode ser desfeita.`)) return;
+  try {
+    await api(`/ocorrencias/${o.id}`, { metodo: 'DELETE' });
+    if (editandoId === o.id) cancelarEdicao();
+    avisoOcorrencia('Ocorrência removida.', true);
+    await carregarOcorrencias();
+  } catch (e) {
+    avisoOcorrencia(mensagemDeErro(e)); // 403 (nao e sua) ou 409 (ja nao esta aberta)
+    await carregarOcorrencias();
+  }
+}
+
 $('form-ocorrencia').addEventListener('submit', async (ev) => {
   ev.preventDefault();
   const f = new FormData(ev.target);
-  const botao = ev.target.querySelector('button[type="submit"]');
+  const botao = $('btn-enviar-ocorrencia');
+  const editando = editandoId !== null;
   botao.disabled = true;
   try {
-    await api('/ocorrencias', {
-      metodo: 'POST',
+    await api(editando ? `/ocorrencias/${editandoId}` : '/ocorrencias', {
+      metodo: editando ? 'PUT' : 'POST',
       corpo: {
         categoriaId: Number(f.get('categoriaId')),
         titulo: f.get('titulo'),
@@ -317,11 +375,12 @@ $('form-ocorrencia').addEventListener('submit', async (ev) => {
         endereco: f.get('endereco'),
       },
     });
-    ev.target.reset();
-    avisoOcorrencia('Ocorrência registrada com sucesso.', true);
+    cancelarEdicao();
+    avisoOcorrencia(editando ? 'Ocorrência atualizada.' : 'Ocorrência registrada com sucesso.', true);
     await carregarOcorrencias();
   } catch (e) {
-    // 400: detalhes dos campos; 409: ocorrencia ativa duplicada. O texto vem do servidor.
+    // 400: detalhes dos campos; 403/409: sem permissao, nao esta mais aberta ou duplicada.
+    // O texto vem do servidor.
     avisoOcorrencia(mensagemDeErro(e));
   } finally {
     botao.disabled = false;

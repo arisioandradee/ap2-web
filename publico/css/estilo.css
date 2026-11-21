@@ -76,3 +76,5 @@ h3 { font-size: 1rem; margin: 20px 0 8px; }
 .evento:last-child { border-left-color: transparent; padding-bottom: 0; }
 .evento::before { content: ""; position: absolute; left: -7px; top: 3px; width: 12px; height: 12px; border-radius: 50%; background: var(--cor-primaria); }
 .evento .comentario { margin: 4px 0 0; padding: 8px 10px; background: #f7f9fb; border-radius: 6px; font-size: .92rem; }
+
+.acoes { display: flex; gap: 8px; flex-wrap: wrap; }
