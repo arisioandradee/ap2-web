@@ -47,6 +47,7 @@
       <nav id="nav-agente" class="abas" aria-label="Seções do painel" hidden>
         <button type="button" class="aba ativa" data-visao="ocorrencias">Ocorrências</button>
         <button type="button" class="aba" data-visao="relatorios">Relatórios</button>
+        <button type="button" class="aba" data-visao="categorias">Categorias</button>
       </nav>
 
       <div id="visao-ocorrencias">
@@ -115,7 +116,25 @@
         </div>
       </div>
 
-      <!-- TODO (agente): gestao de categorias. -->
+      <!-- Categorias (agente) -->
+      <div id="visao-categorias" hidden>
+        <div class="cartao">
+          <h2 id="titulo-form-categoria">Nova categoria</h2>
+          <form id="form-categoria" class="grade">
+            <label>Nome <input name="nome" required minlength="2" maxlength="60" placeholder="Ex.: Calçada quebrada"></label>
+            <label>Prazo de atendimento (dias) <input name="prazoDias" type="number" required min="1" max="365" step="1"></label>
+            <div class="acoes">
+              <button type="submit" id="btn-enviar-categoria">Criar categoria</button>
+              <button type="button" id="btn-cancelar-categoria" class="secundario" hidden>Cancelar edição</button>
+            </div>
+          </form>
+          <p id="msg-categoria" role="alert" hidden></p>
+        </div>
+        <div class="cartao">
+          <h2>Categorias cadastradas</h2>
+          <div id="lista-categorias" class="lista"></div>
+        </div>
+      </div>
     </section>
   </main>
 
