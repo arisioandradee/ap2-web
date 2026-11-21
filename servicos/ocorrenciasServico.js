@@ -1,6 +1,6 @@
 const ocorrencias = require('../dados/ocorrenciasDados');
 const categorias = require('../dados/categoriasDados');
-const { ErroApp, naoImplementado } = require('./erros');
+const { ErroApp } = require('./erros');
 
 const STATUS = ['aberta', 'em_analise', 'resolvida', 'rejeitada'];
 
@@ -164,15 +164,9 @@ function remover(usuario, id) {
   ocorrencias.remover(id);
 }
 
-// ---------------------------------------------------------------------------
-// PENDENTE: as funcoes abaixo ainda nao foram implementadas (respondem 501).
-// ---------------------------------------------------------------------------
-
-// GET /relatorios/por-bairro e GET /relatorios/tempo-medio (agente)
-// - AGREGACAO: GROUP BY bairro/status e media de (resolvido_em - criado_em) por categoria,
-//   destacando as que estouraram o prazo da categoria
-function relatorioPorBairro() { naoImplementado(); }
-function relatorioTempoMedio() { naoImplementado(); }
+// GET /relatorios/por-bairro e GET /relatorios/tempo-medio (somente agente; a rota exige o papel)
+const relatorioPorBairro = () => ocorrencias.relatorioPorBairro();
+const relatorioTempoMedio = () => ocorrencias.relatorioTempoMedio();
 
 module.exports = {
   listar, criar, atualizar, mudarStatus, remover, obter, historico,

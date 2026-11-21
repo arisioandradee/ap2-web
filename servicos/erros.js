@@ -8,9 +8,4 @@ class ErroApp extends Error {
   }
 }
 
-// Marca funcoes que ainda serao implementadas pela equipe (responde 501).
-function naoImplementado() {
-  throw new ErroApp(501, 'Funcionalidade ainda não implementada');
-}
-
-module.exports = { ErroApp, naoImplementado };
+module.exports = { ErroApp };

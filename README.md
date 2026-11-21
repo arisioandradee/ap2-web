@@ -48,7 +48,7 @@ Todos os dados são fictícios. O seed **apaga e recria** o banco.
 ## 5. Rotas da API
 
 `🔒` = exige `Authorization: Bearer <token>` (sem token → 401). Papel errado → 403.
-**Situação:** ✅ implementada · 🚧 a implementar (hoje responde 501).
+**Situação:** todas as rotas do back end estão ✅ implementadas e testadas (`npm test`).
 
 | Método | Rota | Papel | Respostas | Situação |
 |---|---|---|---|---|
@@ -64,8 +64,8 @@ Todos os dados são fictícios. O seed **apaga e recria** o banco.
 | PUT | `/ocorrencias/:id` 🔒 | morador (autor) | 200, 400, 403, 404, **409** (não está aberta ou duplicada) | ✅ |
 | PATCH | `/ocorrencias/:id/status` 🔒 | agente | 200, 400, 403, 404, **409** (transição inválida) | ✅ |
 | DELETE | `/ocorrencias/:id` 🔒 | morador (autor) | 204, 400, 403, 404, **409** (não está aberta) | ✅ |
-| GET | `/relatorios/por-bairro` 🔒 | agente | 200, 403 | 🚧 |
-| GET | `/relatorios/tempo-medio` 🔒 | agente | 200, 403 | 🚧 |
+| GET | `/relatorios/por-bairro` 🔒 | agente | 200, 401, 403 | ✅ |
+| GET | `/relatorios/tempo-medio` 🔒 | agente | 200, 401, 403 | ✅ |
 
 Exemplo de corpo do `POST /ocorrencias`:
 
@@ -78,7 +78,7 @@ O `autorId` **não** é enviado: vem do token verificado.
 
 ## 6. Regras de negócio
 
-Verificadas no servidor. As marcadas com 🚧 ainda precisam ser implementadas.
+Todas verificadas no servidor (e cobertas por testes).
 
 1. ✅ **Autocadastro sempre cria `morador`:** o papel nunca é lido do corpo da requisição.
 2. ✅ **Escopo por papel:** o morador só enxerga as próprias ocorrências (na lista, no detalhe e no histórico; trocar o `id` na URL devolve 403); o papel vem do token.
@@ -108,7 +108,7 @@ testes/       testes de integração (node:test)
 
 ## 8. Modelo de dados
 
-Veja [`dados/schema.sql`](dados/schema.sql): `usuarios`, `categorias`, `ocorrencias` e `atualizacoes` (PK/FK em tudo, `NOT NULL`, `CHECK`s e `UNIQUE`). O **JOIN** está na listagem de ocorrências (ocorrência + autor + categoria). A **agregação** (por bairro e tempo médio de resolução) está pendente nos relatórios.
+Veja [`dados/schema.sql`](dados/schema.sql): `usuarios`, `categorias`, `ocorrencias` e `atualizacoes` (PK/FK em tudo, `NOT NULL`, `CHECK`s e `UNIQUE`). O **JOIN** está na listagem de ocorrências (ocorrência + autor + categoria). As **agregações** estão nos relatórios: ocorrências por bairro e status (`GROUP BY` + `SUM(CASE ...)`) e tempo médio de resolução por categoria (`LEFT JOIN` + `AVG`), comparado ao prazo da categoria, com a contagem das que estouraram o prazo ou estão em atraso.
 
 ## 9. Quem fez o quê
 
