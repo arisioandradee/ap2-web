@@ -59,12 +59,30 @@
         <p id="msg-ocorrencia" role="alert" hidden></p>
       </div>
 
+      <!-- Somente agente -->
+      <div id="bloco-agente" class="cartao" hidden>
+        <h2>Filtros</h2>
+        <form id="form-filtros" class="grade">
+          <label>Status
+            <select id="filtro-status">
+              <option value="">Todos</option>
+              <option value="aberta">Aberta</option>
+              <option value="em_analise">Em análise</option>
+              <option value="resolvida">Resolvida</option>
+              <option value="rejeitada">Rejeitada</option>
+            </select></label>
+          <label>Bairro <select id="filtro-bairro"><option value="">Todos</option></select></label>
+          <button type="button" id="btn-limpar-filtros" class="secundario">Limpar filtros</button>
+        </form>
+        <p id="msg-agente" role="alert" hidden></p>
+      </div>
+
       <div class="cartao">
         <h2 id="titulo-ocorrencias">Ocorrências</h2>
         <div id="lista-ocorrencias" class="lista"></div>
       </div>
 
-      <!-- TODO (agente): mudar status com comentario e relatorios (por bairro, tempo medio). -->
+      <!-- TODO (agente): relatorios (por bairro, tempo medio) e gestao de categorias. -->
     </section>
   </main>
 
