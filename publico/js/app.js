@@ -24,6 +24,8 @@ function atualizarTela() {
   mostrar($('usuario-barra'), !!usuario);
   if (!usuario) return;
 
+  mostrar($('bloco-detalhe'), false); // sempre comeca na lista
+  mostrar($('cartao-lista'), true);
   $('usuario-nome').textContent = `${usuario.nome} (${usuario.papel})`;
   $('titulo-ocorrencias').textContent =
     usuario.papel === 'agente' ? 'Todas as ocorrências' : 'Minhas ocorrências';
@@ -120,7 +122,7 @@ function carregarOcorrencias() {
 function desenharOcorrencia(o, agente) {
   const linha = el('div', { class: 'linha' },
     el('div', {},
-      el('strong', {}, o.titulo),
+      el('button', { type: 'button', class: 'link-titulo', onclick: () => abrirDetalhe(o.id) }, o.titulo),
       el('div', { class: 'pequeno' },
         `${o.categoria_nome} · ${o.bairro} · ${o.endereco} · ${formatarData(o.criado_em)}` +
         (agente ? ` · ${o.autor_nome}` : ''))),
@@ -181,6 +183,81 @@ function avisoAgente(texto, sucesso = false) {
   p.className = sucesso ? 'sucesso' : 'erro';
   mensagem(p, texto);
 }
+
+// ---------- detalhe da ocorrencia e linha do tempo ----------
+const DIA_MS = 86400000;
+
+// O banco guarda "2026-11-14 10:00:00" em UTC; convertemos para o horario local ao exibir.
+const paraData = (texto) => new Date(`${texto.replace(' ', 'T')}Z`);
+const formatarDataHora = (texto) =>
+  paraData(texto).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+
+// Situacao do prazo da categoria (mesma conta do relatorio de tempo medio).
+function descreverPrazo(o) {
+  const criada = paraData(o.criado_em);
+  if (o.resolvido_em) {
+    const dias = Math.max(0, Math.round((paraData(o.resolvido_em) - criada) / DIA_MS));
+    if (o.status === 'rejeitada') return { texto: `Rejeitada após ${dias} dia(s).`, classe: '' };
+    const dentro = dias <= o.prazo_dias;
+    return {
+      texto: `Resolvida em ${dias} dia(s); prazo da categoria: ${o.prazo_dias} dias (${dentro ? 'dentro do prazo' : 'fora do prazo'}).`,
+      classe: dentro ? 'ok' : 'atrasada',
+    };
+  }
+  const dias = Math.floor((Date.now() - criada) / DIA_MS);
+  const restam = o.prazo_dias - dias;
+  return restam >= 0
+    ? { texto: `Prazo de ${o.prazo_dias} dias: ${dias} decorrido(s), restam ${restam}.`, classe: '' }
+    : { texto: `Em atraso: ${dias} dias decorridos (prazo de ${o.prazo_dias}).`, classe: 'atrasada' };
+}
+
+function desenharEvento(h) {
+  return el('div', { class: 'evento' },
+    el('strong', {}, `${ROTULO_STATUS[h.status_anterior]} → ${ROTULO_STATUS[h.status_novo]}`),
+    el('div', { class: 'pequeno' }, `${formatarDataHora(h.criado_em)} · ${h.agente_nome}`),
+    ...(h.comentario ? [el('div', { class: 'comentario' }, h.comentario)] : []));
+}
+
+async function abrirDetalhe(id) {
+  mostrar($('cartao-lista'), false);
+  mostrar($('bloco-morador'), false);
+  mostrar($('bloco-agente'), false);
+  mostrar($('bloco-detalhe'), true);
+  window.scrollTo(0, 0);
+
+  const area = $('detalhe-conteudo');
+  area.replaceChildren(el('div', { class: 'estado carregando' }, 'Carregando…'));
+  $('linha-do-tempo').replaceChildren();
+  try {
+    const o = await api(`/ocorrencias/${id}`); // 403 se nao for do morador; 404 se nao existe
+    const prazo = descreverPrazo(o);
+    area.replaceChildren(
+      el('div', { class: 'detalhe-cabecalho' },
+        el('h2', {}, o.titulo),
+        el('span', { class: `selo ${o.status}` }, ROTULO_STATUS[o.status])),
+      el('div', { class: 'pequeno' }, `${o.categoria_nome} · ${o.bairro} · ${o.endereco}`),
+      el('div', { class: 'pequeno' }, `Registrada em ${formatarDataHora(o.criado_em)} por ${o.autor_nome}`),
+      el('div', { class: `prazo ${prazo.classe}`.trim() }, prazo.texto),
+      el('p', { class: 'descricao' }, o.descricao));
+    await montarLista($('linha-do-tempo'), {
+      carregar: () => api(`/ocorrencias/${id}/historico`),
+      textoVazio: 'Ainda sem movimentações da prefeitura.',
+      desenhar: desenharEvento,
+    });
+  } catch (e) {
+    area.replaceChildren(el('div', { class: 'estado erro' }, `Não foi possível abrir a ocorrência: ${mensagemDeErro(e)}`));
+  }
+}
+
+function voltarParaLista() {
+  const papel = sessao.usuario?.papel;
+  mostrar($('bloco-detalhe'), false);
+  mostrar($('cartao-lista'), true);
+  mostrar($('bloco-morador'), papel === 'morador');
+  mostrar($('bloco-agente'), papel === 'agente');
+  carregarOcorrencias();
+}
+$('btn-voltar').addEventListener('click', voltarParaLista);
 
 // ---------- filtros do agente ----------
 async function carregarBairros() {

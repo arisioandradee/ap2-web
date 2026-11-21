@@ -77,9 +77,17 @@
         <p id="msg-agente" role="alert" hidden></p>
       </div>
 
-      <div class="cartao">
+      <div id="cartao-lista" class="cartao">
         <h2 id="titulo-ocorrencias">Ocorrências</h2>
         <div id="lista-ocorrencias" class="lista"></div>
+      </div>
+
+      <!-- Detalhe de uma ocorrencia (substitui a lista enquanto aberto) -->
+      <div id="bloco-detalhe" class="cartao" hidden>
+        <button type="button" id="btn-voltar" class="secundario pequeno-btn">← Voltar para a lista</button>
+        <div id="detalhe-conteudo"></div>
+        <h3>Histórico</h3>
+        <div id="linha-do-tempo" class="lista"></div>
       </div>
 
       <!-- TODO (agente): relatorios (por bairro, tempo medio) e gestao de categorias. -->
