@@ -3,19 +3,29 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0f766e">
+  <meta name="description" content="Zela: moradores registram problemas do bairro e a prefeitura acompanha e responde.">
   <title>Zela — Ocorrências do bairro</title>
+  <link rel="icon" href="img/logo.svg" type="image/svg+xml">
   <link rel="stylesheet" href="css/estilo.css">
 </head>
 <body>
+  <a class="pular" href="#conteudo">Pular para o conteúdo</a>
   <header class="topo">
-    <h1>Zela</h1>
+    <div class="marca">
+      <img src="img/logo.svg" alt="" width="36" height="36">
+      <div>
+        <h1>Zela</h1>
+        <small>Ocorrências do bairro</small>
+      </div>
+    </div>
     <div id="usuario-barra" hidden>
       <span id="usuario-nome"></span>
       <button id="btn-sair" class="secundario">Sair</button>
     </div>
   </header>
 
-  <main>
+  <main id="conteudo" tabindex="-1">
     <p id="aviso-global" class="aviso" role="alert" hidden></p>
 
     <!-- LOGIN / CADASTRO -->

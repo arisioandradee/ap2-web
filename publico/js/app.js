@@ -22,7 +22,7 @@ function atualizarTela() {
   mostrar($('tela-auth'), !usuario);
   mostrar($('tela-app'), !!usuario);
   mostrar($('usuario-barra'), !!usuario);
-  if (!usuario) return;
+  if (!usuario) { document.title = 'Zela — Ocorrências do bairro'; return; }
 
   mostrar($('bloco-detalhe'), false); // sempre comeca na lista
   mostrar($('cartao-lista'), true);
@@ -60,10 +60,16 @@ $('btn-sair').addEventListener('click', () => {
 // ---------- secoes do agente (abas) ----------
 const VISOES = ['ocorrencias', 'relatorios', 'categorias'];
 
+const TITULO_VISAO = { ocorrencias: 'Ocorrências', relatorios: 'Relatórios', categorias: 'Categorias' };
+
 function mostrarVisao(nome) {
   for (const v of VISOES) mostrar($(`visao-${v}`), v === nome);
-  document.querySelectorAll('#nav-agente .aba').forEach((b) =>
-    b.classList.toggle('ativa', b.dataset.visao === nome));
+  document.querySelectorAll('#nav-agente .aba').forEach((b) => {
+    const ativa = b.dataset.visao === nome;
+    b.classList.toggle('ativa', ativa);
+    if (ativa) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+  });
+  document.title = `Zela — ${TITULO_VISAO[nome]}`;
 }
 
 document.querySelectorAll('#nav-agente .aba').forEach((botao) =>
@@ -81,10 +87,13 @@ function trocarAba(login) {
   mostrar($('form-cadastro'), !login);
   $('aba-login').classList.toggle('ativa', login);
   $('aba-cadastro').classList.toggle('ativa', !login);
+  $('aba-login').setAttribute('aria-current', String(login));
+  $('aba-cadastro').setAttribute('aria-current', String(!login));
   mensagem($('erro-auth'), '');
 }
-$('aba-login').addEventListener('click', () => trocarAba(true));
-$('aba-cadastro').addEventListener('click', () => trocarAba(false));
+// Ao trocar de aba, o foco vai para o primeiro campo (so quando o usuario clica, nao ao abrir a pagina).
+$('aba-login').addEventListener('click', () => { trocarAba(true); $('form-login').elements.email.focus(); });
+$('aba-cadastro').addEventListener('click', () => { trocarAba(false); $('form-cadastro').elements.nome.focus(); });
 
 async function entrar(email, senha) {
   const { token, usuario } = await api('/auth/login', { metodo: 'POST', corpo: { email, senha } });
