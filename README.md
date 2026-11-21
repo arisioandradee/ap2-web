@@ -106,7 +106,8 @@ servicos/     regras de negócio (lançam ErroApp com status HTTP)
 dados/        SQL parametrizado + schema.sql
 middlewares/  autenticar (401), exigirPapel (403), tratarErros, seguranca
 publico/      front end (api.js, ui.js, app.js; quatro estados de tela)
-testes/       testes de integração (node:test)
+testes/       testes de integração (node:test, 31 testes)
+docs/         roteiro de curl da demonstração (exemplos-curl.md)
 ```
 
 - Senhas com **bcrypt**; login com mensagem única e tempo constante (não revela se o e-mail existe).
@@ -120,10 +121,39 @@ testes/       testes de integração (node:test)
 
 Veja [`dados/schema.sql`](dados/schema.sql): `usuarios`, `categorias`, `ocorrencias` e `atualizacoes` (PK/FK em tudo, `NOT NULL`, `CHECK`s e `UNIQUE`). O **JOIN** está na listagem de ocorrências (ocorrência + autor + categoria). As **agregações** estão nos relatórios: ocorrências por bairro e status (`GROUP BY` + `SUM(CASE ...)`) e tempo médio de resolução por categoria (`LEFT JOIN` + `AVG`), comparado ao prazo da categoria, com a contagem das que estouraram o prazo ou estão em atraso.
 
-## 9. Quem fez o quê
+**Transações** (atomicidade: ou tudo, ou nada), em `dados/ocorrenciasDados.js`:
+- `mudarStatusComHistorico`: muda o status, grava em `atualizacoes` e preenche `resolvido_em`;
+- `remover`: apaga o histórico e a ocorrência juntos.
 
-> Atualizar a cada entrega, conforme o histórico real do Git.
+## 9. Decisões de projeto
+
+| Decisão | Por quê | Alternativa e limite |
+|---|---|---|
+| **A regra de duplicata fica em duas camadas**: o serviço confere e responde 409 com mensagem clara; o índice `UNIQUE` parcial do banco é a última barreira | duas requisições simultâneas podem passar pela checagem do serviço, mas o banco nunca aceita as duas | só o serviço seria vulnerável a corrida; só o banco daria um erro sem mensagem útil |
+| **Índice parcial** (`WHERE status IN ('aberta','em_analise')`) | uma ocorrência resolvida ou rejeitada libera o endereço para uma nova | um `UNIQUE` comum bloquearia o morador para sempre |
+| **O endereço é normalizado** (minúsculas, espaços únicos) antes de comparar | `"Rua A,  10"` e `"rua a, 10"` são o mesmo lugar | `"R. A, 10"` ainda não é reconhecido como igual (aceito nesta versão) |
+| **O status só avança**; resolvida e rejeitada são finais | o histórico fica confiável e auditável; reabrir apagaria o rastro | um caso reaberto seria uma nova ocorrência |
+| **`aberta → rejeitada` é permitido** | triagem: a prefeitura pode recusar de imediato o que não é de sua competência | exigir análise antes de rejeitar atrasaria a resposta ao morador |
+| **Resolver ou rejeitar exige comentário** (mínimo de 5 caracteres) | o morador sempre recebe uma resposta ou um motivo | em análise o comentário é opcional |
+| **Histórico em tabela própria, gravado numa transação** com `UPDATE ... WHERE status = ?` | nunca existe mudança sem registro, e duas mudanças simultâneas não passam | sem a condição no `UPDATE`, a segunda sobrescreveria a primeira |
+| **O morador só edita ou remove enquanto aberta** | depois que a prefeitura começa a analisar, o registro vira histórico | permitir editar mudaria o que o agente já analisou |
+| **Categoria com ocorrências não pode ser removida** (409) | preserva o histórico e o relatório de tempo médio | desativar a categoria seria a evolução natural |
+| **Cada categoria tem um prazo de atendimento** (`prazo_dias`) | permite medir "fora do prazo" e "em atraso" nos relatórios | prazos em dias úteis ficam como melhoria |
+| **O papel vem do token**; o autocadastro sempre cria `morador` | o cliente nunca escolhe o próprio papel; agentes são criados pelo seed ou por administração | um painel de administração criaria agentes pela interface |
+| **403 (e não 404) para a ocorrência de outro morador** | a resposta explica o motivo e é fácil de demonstrar e testar | 404 esconderia até a existência do `id` (mais privado, menos claro) |
+| **JWT de 1 hora, sem refresh token** | simples e suficiente para o escopo; expirou, volta ao login | access curto + refresh revogável seria o ideal em produção |
+| **Token em `localStorage`** | simples para um front sem framework | cookie `HttpOnly` evita roubo por XSS, mas exigiria proteção contra CSRF; aqui o risco de XSS é reduzido por `textContent` e CSP |
+| **Datas em UTC no banco**, convertidas para o horário local no front | evita erro de fuso e deixa os relatórios coerentes | |
+| **Front em HTML, CSS e JS puros (módulos)**, sem framework | o foco é a integração com a API e os quatro estados de tela, com poucas dependências | um framework ajudaria em telas mais complexas |
+| **CSP `default-src 'self'`** e nenhum estilo ou script inline | bloqueia scripts injetados e força o código a ficar em arquivos | |
+| **SQLite** (`better-sqlite3`) | zero configuração, roda 100% local e a API síncrona simplifica as transações | um único escritor por vez; para produção, PostgreSQL |
+
+**Limitações conhecidas:** sem paginação das listas, sem limite de tentativas de login, só HTTP local (HTTPS apenas na publicação), e nenhuma integração com sistemas reais da prefeitura (é uma prova de conceito).
+
+## 10. Quem fez o quê
+
+Projeto individual.
 
 | Pessoa | Áreas |
 |---|---|
-| **Arisio Soares Andrade Filho** | Estrutura inicial do projeto e organização em camadas (`rotas`, `servicos`, `dados`, `middlewares`, `publico`); modelo de dados (`schema.sql`) e dados de demonstração (`seed.js`); autenticação com bcrypt e JWT, controle de papéis (401/403) e tratamento centralizado de erros; listagem de ocorrências (JOIN) e categorias; base do front end (login, cadastro, lista com os quatro estados de tela); testes de integração iniciais; README e checklist do projeto |
+| **Arisio Soares Andrade Filho** | Todo o projeto: modelagem do banco (`schema.sql`) e dados de demonstração (`seed.js`); organização em camadas; autenticação com bcrypt e JWT, papéis (401/403) e erros centralizados; API de ocorrências (criar, listar, detalhe, histórico, editar, remover e mudar status em transação), de categorias e de relatórios com agregação; front end completo (login, formulário, painel do agente, detalhe com linha do tempo, relatórios, categorias, layout responsivo); 31 testes de integração; documentação (README e roteiro de `curl`) |
