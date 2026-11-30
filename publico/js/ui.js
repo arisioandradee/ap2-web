@@ -42,8 +42,8 @@ export function estadoErro(mensagemDeErro, aoTentarDeNovo) {
   return el('div', { class: 'estado erro' },
     el('div', { class: 'estado-icone' }, icone('alerta', 22)),
     el('span', {}, `Não foi possível carregar: ${mensagemDeErro}`),
-    el('button', { type: 'button', class: 'secundario pequeno-btn', onclick: aoTentarDeNovo },
-      icone('atualizar', 14), 'Tentar de novo'));
+    el('button', { type: 'button', class: 'secundario', onclick: aoTentarDeNovo },
+      'Tentar de novo'));
 }
 
 // OS QUATRO ESTADOS DE TELA: carregando -> (erro | vazio | dados).

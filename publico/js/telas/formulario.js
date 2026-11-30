@@ -1,7 +1,8 @@
 // Nova ocorrencia e edicao (cartao no meio da tela) e remocao pelo morador.
 import { api, mensagemDeErro } from '../api.js';
 import { el, mostrar, mensagem } from '../ui.js';
-import { $, aviso, focarSeMouse } from './base.js';
+import { $, aviso } from './base.js';
+import { criarModal } from './modal.js';
 import { mostrarVisao } from './navegacao.js';
 import { carregarOcorrencias } from './ocorrencias.js';
 
@@ -47,18 +48,18 @@ function cancelarEdicao() {
 }
 
 // ---------- cartao do formulario no meio da tela ----------
-const modalOcorrencia = $('modal-ocorrencia');
+const modal = criarModal($('modal-ocorrencia'), () => {
+  cancelarEdicao();
+  mensagem($('msg-ocorrencia'), '');
+});
 
 function abrirModalOcorrencia() {
   mensagem($('msg-ocorrencia'), '');
-  if (!modalOcorrencia.open) modalOcorrencia.showModal();
-  focarSeMouse($('form-ocorrencia').elements.titulo);
+  modal.abrir($('form-ocorrencia').elements.titulo);
 }
 
 export function fecharModalOcorrencia() {
-  if (modalOcorrencia.open) modalOcorrencia.close();
-  cancelarEdicao();
-  mensagem($('msg-ocorrencia'), '');
+  modal.fechar();
 }
 
 export function novaOcorrencia() {
@@ -66,17 +67,6 @@ export function novaOcorrencia() {
   carregarCategorias();
   abrirModalOcorrencia();
 }
-
-$('btn-fechar-modal').addEventListener('click', fecharModalOcorrencia);
-$('btn-cancelar-ocorrencia').addEventListener('click', fecharModalOcorrencia);
-// Esc: o navegador fecha o dialog sozinho; aqui so limpamos o formulario
-modalOcorrencia.addEventListener('cancel', () => { cancelarEdicao(); mensagem($('msg-ocorrencia'), ''); });
-// clique no fundo escuro fecha (so se o clique comecou fora do cartao, para nao perder texto ao arrastar)
-let cliqueNoFundo = false;
-modalOcorrencia.addEventListener('mousedown', (ev) => { cliqueNoFundo = ev.target === modalOcorrencia; });
-modalOcorrencia.addEventListener('click', (ev) => {
-  if (cliqueNoFundo && ev.target === modalOcorrencia) fecharModalOcorrencia();
-});
 
 export async function removerOcorrencia(o) {
   if (!confirm(`Remover a ocorrência "${o.titulo}"? Essa ação não pode ser desfeita.`)) return;

@@ -3,6 +3,7 @@ import { api, sessao, mensagemDeErro } from '../api.js';
 import { el, mensagem, montarLista } from '../ui.js';
 import { formatarData } from '../formatar.js';
 import { $, aviso } from './base.js';
+import { criarModal } from './modal.js';
 
 // ---------- gestao de agentes (agente) ----------
 // So um agente logado cria outro agente; o servidor confere o papel pelo token (403 para morador).
@@ -28,8 +29,8 @@ $('form-agente').addEventListener('submit', async (ev) => {
     const criado = await api('/agentes', {
       metodo: 'POST', corpo: { nome: f.get('nome'), email: f.get('email'), senha: f.get('senha') },
     });
-    ev.target.reset();
-    aviso('msg-novo-agente', `Agente "${criado.nome}" cadastrado.`, true);
+    modal.fechar();
+    aviso('msg-lista-agentes', `Agente "${criado.nome}" cadastrado.`, true);
     await carregarListaAgentes();
   } catch (e) {
     aviso('msg-novo-agente', mensagemDeErro(e)); // 400 (campos / senha fraca) ou 409 (e-mail ja usado)
@@ -38,8 +39,16 @@ $('form-agente').addEventListener('submit', async (ev) => {
   }
 });
 
-// Ao entrar ou sair: nunca deixa a senha de um agente anterior no formulario.
-export function limparFormularioDeAgente() {
-  mensagem($('msg-novo-agente'), '');
+// Fechar o cartao sempre limpa o formulario: a senha digitada nunca fica guardada na tela.
+const modal = criarModal($('modal-agente'), () => {
   $('form-agente').reset();
+  mensagem($('msg-novo-agente'), '');
+});
+
+$('btn-novo-agente').addEventListener('click', () => modal.abrir($('form-agente').elements.nome));
+
+// Ao entrar, sair ou abrir a secao: fecha o cartao e apaga avisos antigos.
+export function reiniciarAgentes() {
+  modal.fechar();
+  mensagem($('msg-lista-agentes'), '');
 }

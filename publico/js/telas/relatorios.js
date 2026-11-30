@@ -6,6 +6,9 @@ import { ROTULO_STATUS, CLASSES_STATUS, numeroBR } from '../formatar.js';
 import { $ } from './base.js';
 
 // ---------- relatorios (agente) ----------
+// Largura em que o grafico sera desenhado: a do cartao, para o texto nao ser ampliado.
+const larguraDe = (id) => Math.round(Math.min(640, Math.max(340, $(id).clientWidth || 440)));
+
 export function carregarRelatorios() {
   let maximo = 1;
   const porBairro = montarLista($('rel-bairros'), {
@@ -18,7 +21,7 @@ export function carregarRelatorios() {
           { rotulo: 'em análise', valor: l.em_analise, classe: 'em_analise' },
           { rotulo: 'resolvida(s)', valor: l.resolvidas, classe: 'resolvida' },
           { rotulo: 'rejeitada(s)', valor: l.rejeitadas, classe: 'rejeitada' },
-        ] }))),
+        ] })), { largura: larguraDe('rel-grafico-bairros') }),
         legenda(CLASSES_STATUS.map((c) => ({ rotulo: ROTULO_STATUS[c], classe: c })), { horizontal: true }));
       return linhas;
     },
@@ -35,8 +38,8 @@ export function carregarRelatorios() {
     carregar: async () => {
       const cats = await api('/relatorios/tempo-medio');
       $('rel-grafico-tempo').replaceChildren(
-        metas(cats.map((c) => ({ rotulo: c.categoria, valor: c.tempo_medio_dias, meta: c.prazo_dias }))),
-        legenda([{ rotulo: 'Dentro do prazo', classe: 'resolvida' }, { rotulo: 'Acima do prazo', classe: 'rejeitada' }], { horizontal: true }));
+        metas(cats.map((c) => ({ rotulo: c.categoria, valor: c.tempo_medio_dias, meta: c.prazo_dias })), { largura: larguraDe('rel-grafico-tempo') }),
+        legenda([{ rotulo: 'Dentro do prazo', classe: 'dentro' }, { rotulo: 'Acima do prazo', classe: 'acima' }], { horizontal: true }));
       return cats;
     },
     textoVazio: 'Nenhuma categoria cadastrada.',
@@ -51,11 +54,8 @@ export function carregarRelatorios() {
           el('strong', {}, c.categoria),
           el('div', { class: 'pequeno' },
             `Prazo de ${c.prazo_dias} dias · ${c.resolvidas} resolvida(s) · ` +
-            `tempo médio: ${c.tempo_medio_dias === null ? 'sem resolvidas' : `${numeroBR(c.tempo_medio_dias)} dias`}`)),
-        el('div', { class: 'acoes' },
-          ...(alertas.length
-            ? alertas.map((a) => el('span', { class: 'selo alerta' }, a))
-            : [el('span', { class: 'selo resolvida' }, 'sem atrasos')])));
+            `tempo médio: ${c.tempo_medio_dias === null ? 'sem resolvidas' : `${numeroBR(c.tempo_medio_dias)} dias`}`),
+          el('div', { class: 'situacao' }, alertas.length ? `Atenção: ${alertas.join(' · ')}` : 'Sem atrasos')));
     },
   });
   return Promise.all([porBairro, tempoMedio]);
