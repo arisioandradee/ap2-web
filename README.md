@@ -5,6 +5,22 @@ Sistema web em que **moradores registram problemas do bairro** (buraco, poste ap
 > Projeto final — Linguagens e Tecnologias para Desenvolvimento WEB (UniCatólica Quixadá).
 > Stack: Node.js + Express + SQLite (better-sqlite3) + bcrypt + JWT + front end em HTML/CSS/JS puro.
 
+## Telas
+
+| Entrada | Visão geral (agente) |
+|---|---|
+| ![Tela de entrada](docs/img/entrada.png) | ![Visão geral com indicadores e gráficos](docs/img/visao-geral.png) |
+
+| Ocorrências (agente) | Relatórios (agente) |
+|---|---|
+| ![Lista de ocorrências com filtros e mudança de status](docs/img/ocorrencias.png) | ![Relatórios por bairro e tempo médio contra o prazo](docs/img/relatorios.png) |
+
+**Nova ocorrência (morador)**
+
+![Formulário de nova ocorrência em um cartão no meio da tela](docs/img/nova-ocorrencia.png)
+
+As imagens usam os dados fictícios do `npm run seed:demo`.
+
 ## 1. Atores e principais casos de uso
 
 | Ator | Casos de uso |
