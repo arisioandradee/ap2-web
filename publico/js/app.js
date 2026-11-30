@@ -3,23 +3,19 @@ import { el, mostrar, mensagem, montarLista, estadoCarregando, estadoVazio, esta
 import { icone } from './icones.js';
 import { rosca, linhas, barras, barrasEmpilhadas, metas, legenda } from './graficos.js';
 import {
-  ROTULO_STATUS, ROTULO_PAPEL, iniciaisDe, formatarData, formatarDataHora, descreverPrazo, numeroBR,
+  ROTULO_STATUS, iniciaisDe, formatarData, formatarDataHora, descreverPrazo, numeroBR,
 } from './formatar.js';
 import { avaliarSenha } from './senha.js';
-import { desenharTrilhas } from './entrada.js';
 
 const $ = (id) => document.getElementById(id);
 
 // ---------- navegacao entre telas ----------
-// Preenche o avatar, o nome e o papel (barra do topo e painel do usuario).
+// Preenche o avatar, o nome e o papel no rodape do menu.
 function preencherUsuario(u) {
   const iniciais = iniciaisDe(u.nome);
   $('usuario-avatar').textContent = iniciais;
-  $('usuario-avatar-grande').textContent = iniciais;
   $('usuario-nome').textContent = u.nome;
-  $('usuario-nome-curto').textContent = u.nome.trim().split(/\s+/)[0];
   $('usuario-email').textContent = u.email ?? '';
-  $('usuario-papel').textContent = ROTULO_PAPEL[u.papel] ?? u.papel;
 }
 
 function atualizarTela() {
@@ -41,16 +37,15 @@ function atualizarTela() {
 
   mostrar($('bloco-detalhe'), false); // sempre comeca na lista
   mostrar($('cartao-lista'), true);
-  cancelarEdicao();
+  fecharModalOcorrencia();
   cancelarEdicaoCategoria();
-  mensagem($('msg-ocorrencia'), '');
   mensagem($('msg-lista'), '');
   mensagem($('msg-categoria'), '');
   mensagem($('msg-novo-agente'), '');
   $('form-agente').reset(); // nunca deixa a senha de um agente anterior no formulario
   preencherUsuario(usuario);
   const ehAgente = usuario.papel === 'agente';
-  $('ocorrencias-titulo').textContent = ehAgente ? 'Ocorrências' : 'Minhas ocorrências';
+  $('ocorrencias-titulo').textContent = 'Ocorrências';
   $('ocorrencias-desc').textContent = ehAgente
     ? 'Acompanhe, analise e responda as ocorrências registradas pelos moradores.'
     : 'Acompanhe o que você registrou e o que a prefeitura já respondeu.';
@@ -80,18 +75,14 @@ $('btn-sair').addEventListener('click', () => {
   atualizarTela();
 });
 
-// ---------- menu lateral: secoes, gaveta (celular), recolher e painel do usuario ----------
-const VISOES = ['geral', 'ocorrencias', 'nova', 'relatorios', 'categorias', 'agentes'];
+// ---------- menu lateral: secoes, gaveta (celular) e painel do usuario ----------
+const VISOES = ['geral', 'ocorrencias', 'relatorios', 'categorias', 'agentes'];
 
 function tituloDaVisao(nome) {
-  const agente = sessao.usuario?.papel === 'agente';
-  if (nome === 'geral') return 'Visão geral';
-  if (nome === 'ocorrencias') return agente ? 'Ocorrências' : 'Minhas ocorrências';
-  if (nome === 'nova') return editandoId !== null ? 'Editar ocorrência' : 'Nova ocorrência';
-  return { relatorios: 'Relatórios', categorias: 'Categorias', agentes: 'Agentes' }[nome];
+  return { geral: 'Visão geral', ocorrencias: 'Ocorrências', relatorios: 'Relatórios', categorias: 'Categorias', agentes: 'Agentes' }[nome];
 }
 
-// Mostra uma secao, marca o item do menu e atualiza o titulo da barra e da aba do navegador.
+// Mostra uma secao, marca o item do menu e atualiza o titulo da aba do navegador.
 function mostrarVisao(nome) {
   for (const v of VISOES) mostrar($(`visao-${v}`), v === nome);
   document.querySelectorAll('.menu-item[data-visao]').forEach((b) => {
@@ -100,8 +91,7 @@ function mostrarVisao(nome) {
     if (ativo) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
   });
   const titulo = tituloDaVisao(nome);
-  $('topo-secao').textContent = titulo;
-  document.title = `Zela — ${titulo}`;
+  document.title = `Zela | ${titulo}`;
   if (nome !== 'ocorrencias') mensagem($('msg-lista'), ''); // o aviso da lista nao acompanha outras secoes
 }
 
@@ -112,16 +102,10 @@ function focarSeMouse(campo) {
 
 // Vai para uma secao pelo menu e carrega o que ela precisa.
 function irPara(nome) {
-  if (nome === 'nova') cancelarEdicao(); // pelo menu e sempre uma ocorrencia nova
   mostrarVisao(nome);
   window.scrollTo(0, 0);
   if (nome === 'geral') carregarGeral();
   if (nome === 'ocorrencias') voltarParaLista(); // fecha o detalhe, se estiver aberto
-  if (nome === 'nova') {
-    mensagem($('msg-ocorrencia'), '');
-    carregarCategorias();
-    focarSeMouse($('form-ocorrencia').elements.titulo);
-  }
   if (nome === 'relatorios') carregarRelatorios();
   if (nome === 'categorias') carregarListaCategorias();
   if (nome === 'agentes') carregarListaAgentes();
@@ -146,27 +130,7 @@ $('menu-abrir').addEventListener('click', abrirGaveta);
 $('menu-fechar').addEventListener('click', fecharGaveta);
 $('menu-fundo').addEventListener('click', fecharGaveta);
 
-// recolher: no computador o menu vira so icones; a escolha fica guardada neste navegador
-const CHAVE_MENU = 'zela_menu';
-function definirMenuRecolhido(recolhido, guardar = true) {
-  if (recolhido) document.documentElement.dataset.menu = 'recolhido';
-  else delete document.documentElement.dataset.menu;
-  const botao = $('menu-recolher');
-  const texto = recolhido ? 'Expandir menu' : 'Recolher menu';
-  botao.setAttribute('aria-pressed', String(recolhido));
-  botao.title = texto;
-  botao.querySelector('.menu-rotulo').textContent = texto;
-  if (guardar) {
-    try { localStorage.setItem(CHAVE_MENU, recolhido ? 'recolhido' : 'aberto'); } catch { /* sem armazenamento: tudo bem */ }
-  }
-}
-$('menu-recolher').addEventListener('click', () =>
-  definirMenuRecolhido(document.documentElement.dataset.menu !== 'recolhido'));
-try {
-  if (localStorage.getItem(CHAVE_MENU) === 'recolhido') definirMenuRecolhido(true, false);
-} catch { /* sem armazenamento: menu aberto */ }
-
-// painel do usuario (avatar no canto superior direito): nome, e-mail, papel e Sair
+// painel do usuario (avatar no rodape do menu): so o botao Sair
 function fecharPainelDoUsuario(devolverFoco = false) {
   if ($('usuario-painel').hidden) return;
   $('usuario-painel').hidden = true;
@@ -191,7 +155,7 @@ document.addEventListener('keydown', (ev) => {
 // ---------- entrada: login e criar conta ----------
 let modoLogin = true;
 
-const tituloDaEntrada = () => (modoLogin ? 'Zela — Entrar' : 'Zela — Criar conta');
+const tituloDaEntrada = () => (modoLogin ? 'Zela | Entrar' : 'Zela | Criar conta');
 
 function trocarAba(login) {
   modoLogin = login;
@@ -539,8 +503,13 @@ function cartaoGrafico(titulo, subtitulo, ...conteudo) {
     el('h2', {}, titulo), subtitulo ? el('p', { class: 'cartao-sub' }, subtitulo) : '', ...conteudo);
 }
 
-export function montarVisaoGeral(resumo, serie, agente) {
+export function montarVisaoGeral(resumo, serie, agente, larguraTotal = 700) {
   const frag = document.createDocumentFragment();
+  // os graficos sao desenhados na largura real do cartao (o CSS usa 2 colunas a partir de 1100px)
+  const duasColunas = window.matchMedia('(min-width: 1100px)').matches;
+  const limitar = (v, min, max) => Math.round(Math.min(max, Math.max(min, v)));
+  const larguraBarras = limitar((duasColunas ? (larguraTotal - 18) / 2 : larguraTotal) - 42, 340, 900);
+  const larguraLinhas = limitar(larguraTotal - 42, 360, 1800);
   const p = resumo.porStatus;
   frag.append(el('div', { class: 'kpis' },
     cartaoKpi('', 'lista', resumo.total, agente ? 'ocorrências no total' : 'registradas por você'),
@@ -556,11 +525,11 @@ export function montarVisaoGeral(resumo, serie, agente) {
     el('div', { class: 'rosca-bloco' }, rosca(fatias), legenda(fatias))));
   paineis.append(cartaoGrafico('Por categoria', 'Quantidade de ocorrências em cada tipo de problema.',
     resumo.porCategoria.length
-      ? barras(resumo.porCategoria.map((c) => ({ rotulo: c.categoria, valor: c.total })))
+      ? barras(resumo.porCategoria.map((c) => ({ rotulo: c.categoria, valor: c.total })), { largura: larguraBarras })
       : estadoVazio('Nenhuma categoria cadastrada.')));
   paineis.append(el('div', { class: 'painel-largo' }, cartaoGrafico(
     `Últimos ${serie.length} dias`, 'Ocorrências criadas e resolvidas por dia.',
-    linhas(serie),
+    linhas(serie, { largura: larguraLinhas }),
     legenda([{ rotulo: 'Criadas', classe: 'criadas' }, { rotulo: 'Resolvidas', classe: 'resolvidas' }], { horizontal: true }),
   )));
   frag.append(paineis);
@@ -569,6 +538,7 @@ export function montarVisaoGeral(resumo, serie, agente) {
 
 async function carregarGeral() {
   const agente = sessao.usuario?.papel === 'agente';
+  mostrar($('btn-geral-nova'), !agente); // so o morador registra ocorrencias
   $('geral-titulo').textContent = agente ? 'Visão geral' : 'Minha visão geral';
   $('geral-desc').textContent = agente
     ? 'Um retrato do atendimento da prefeitura: status, prazos e ritmo das últimas semanas.'
@@ -577,12 +547,11 @@ async function carregarGeral() {
   alvo.replaceChildren(estadoCarregando(3, 'esqueleto-bloco'));
   try {
     const [resumo, serie] = await Promise.all([api('/ocorrencias/resumo'), api('/ocorrencias/serie?dias=30')]);
-    alvo.replaceChildren(montarVisaoGeral(resumo, serie, agente));
+    alvo.replaceChildren(montarVisaoGeral(resumo, serie, agente, alvo.clientWidth || undefined));
   } catch (e) {
     alvo.replaceChildren(estadoErro(e.message, carregarGeral));
   }
 }
-$('btn-geral-atualizar').addEventListener('click', carregarGeral);
 
 // ---------- relatorios (agente) ----------
 function carregarRelatorios() {
@@ -765,17 +734,18 @@ $('form-categoria').addEventListener('submit', async (ev) => {
 });
 
 // ---------- editar e remover a propria ocorrencia (morador) ----------
-// O mesmo formulario serve para criar e editar: se "editandoId" esta preenchido, o envio e um PUT.
+// O mesmo formulario (no cartao do meio da tela) serve para criar e editar: se "editandoId" esta preenchido, o envio e um PUT.
 let editandoId = null;
 
 function modoEdicao(ativo) {
   $('titulo-form').textContent = ativo ? 'Editar ocorrência' : 'Nova ocorrência';
   $('btn-enviar-ocorrencia').querySelector('span').textContent = ativo ? 'Salvar alterações' : 'Registrar ocorrência';
-  mostrar($('btn-cancelar-edicao'), ativo);
   if (!ativo) editandoId = null;
 }
 
-function iniciarEdicao(o) {
+async function iniciarEdicao(o) {
+  cancelarEdicao();
+  await carregarCategorias(); // o select precisa das opcoes antes de receber o valor
   const f = $('form-ocorrencia').elements;
   editandoId = o.id;
   f.categoriaId.value = o.categoria_id;
@@ -784,21 +754,43 @@ function iniciarEdicao(o) {
   f.endereco.value = o.endereco;
   f.descricao.value = o.descricao;
   modoEdicao(true);
-  mensagem($('msg-ocorrencia'), '');
-  mostrar($('bloco-detalhe'), false);
-  mostrarVisao('nova'); // a edicao acontece na secao "Nova ocorrencia", ja com os campos preenchidos
-  window.scrollTo(0, 0);
-  focarSeMouse(f.titulo);
+  abrirModalOcorrencia();
 }
 
 function cancelarEdicao() {
   $('form-ocorrencia').reset();
   modoEdicao(false);
 }
-$('btn-cancelar-edicao').addEventListener('click', () => {
+// ---------- cartao do formulario no meio da tela ----------
+const modalOcorrencia = $('modal-ocorrencia');
+
+function abrirModalOcorrencia() {
+  mensagem($('msg-ocorrencia'), '');
+  if (!modalOcorrencia.open) modalOcorrencia.showModal();
+  focarSeMouse($('form-ocorrencia').elements.titulo);
+}
+
+function fecharModalOcorrencia() {
+  if (modalOcorrencia.open) modalOcorrencia.close();
   cancelarEdicao();
   mensagem($('msg-ocorrencia'), '');
-  irPara('ocorrencias'); // desistiu de editar: volta para a lista
+}
+
+function novaOcorrencia() {
+  cancelarEdicao();
+  carregarCategorias();
+  abrirModalOcorrencia();
+}
+
+$('btn-fechar-modal').addEventListener('click', fecharModalOcorrencia);
+$('btn-cancelar-ocorrencia').addEventListener('click', fecharModalOcorrencia);
+// Esc: o navegador fecha o dialog sozinho; aqui so limpamos o formulario
+modalOcorrencia.addEventListener('cancel', () => { cancelarEdicao(); mensagem($('msg-ocorrencia'), ''); });
+// clique no fundo escuro fecha (so se o clique comecou fora do cartao, para nao perder texto ao arrastar)
+let cliqueNoFundo = false;
+modalOcorrencia.addEventListener('mousedown', (ev) => { cliqueNoFundo = ev.target === modalOcorrencia; });
+modalOcorrencia.addEventListener('click', (ev) => {
+  if (cliqueNoFundo && ev.target === modalOcorrencia) fecharModalOcorrencia();
 });
 
 async function removerOcorrencia(o) {
@@ -831,8 +823,7 @@ $('form-ocorrencia').addEventListener('submit', async (ev) => {
         endereco: f.get('endereco'),
       },
     });
-    cancelarEdicao();
-    mensagem($('msg-ocorrencia'), '');
+    fecharModalOcorrencia();
     // depois de salvar, volta para a lista e mostra o resultado la em cima
     mostrarVisao('ocorrencias');
     mostrar($('bloco-detalhe'), false);
@@ -853,12 +844,12 @@ $('form-ocorrencia').addEventListener('submit', async (ev) => {
 // ---------- botoes de apoio ----------
 // Icones dos botoes que ja vem no HTML (o texto fica no <span>, que o codigo troca sem apagar o icone).
 for (const [id, nome] of [
-  ['btn-nova-rapida', 'mais'], ['btn-enviar-ocorrencia', 'salvar'], ['btn-enviar-categoria', 'mais'],
+  ['btn-nova-rapida', 'mais'], ['btn-geral-nova', 'mais'], ['btn-enviar-ocorrencia', 'salvar'], ['btn-enviar-categoria', 'mais'],
   ['btn-enviar-agente', 'mais'], ['btn-limpar-filtros', 'limpar'], ['btn-voltar', 'esquerda'],
 ]) $(id).prepend(icone(nome, 16));
-$('btn-nova-rapida').addEventListener('click', () => irPara('nova'));
+$('btn-nova-rapida').addEventListener('click', novaOcorrencia);
+$('btn-geral-nova').addEventListener('click', novaOcorrencia);
 
 // ---------- inicio ----------
-desenharTrilhas($('trilhas')); // ondas de luz do fundo da tela de entrada
 trocarAba(true);
 atualizarTela();

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0f766e">
   <meta name="description" content="Zela: moradores registram problemas do bairro e a prefeitura acompanha e responde.">
-  <title>Zela — Ocorrências do bairro</title>
+  <title>Zela | Ocorrências do bairro</title>
   <link rel="icon" href="img/logo.svg" type="image/svg+xml">
   <link rel="stylesheet" href="css/estilo.css">
   <link rel="stylesheet" href="css/entrada.css">
@@ -16,42 +16,15 @@
   <a class="pular" href="#conteudo">Pular para o conteúdo</a>
 
   <div class="app">
-    <!-- BARRA DO TOPO: marca a esquerda e o usuario (avatar) no canto superior direito -->
-    <header class="topo">
-      <button id="menu-abrir" class="menu-icone menu-abrir" type="button" aria-label="Abrir menu" aria-expanded="false" aria-controls="menu">
-        <svg class="ic" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
-      </button>
-      <span class="topo-marca"><img src="img/logo.svg" alt="" width="32" height="32"><strong>Zela</strong></span>
-      <span id="topo-secao" class="topo-secao"></span>
-
-      <div class="usuario">
-        <button id="usuario-botao" class="usuario-botao" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="usuario-painel" title="Minha conta">
-          <span id="usuario-avatar" class="avatar" aria-hidden="true"></span>
-          <span id="usuario-nome-curto" class="usuario-botao-nome"></span>
-          <svg class="ic usuario-seta" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
-        </button>
-        <div id="usuario-painel" class="usuario-painel" role="menu" aria-label="Minha conta" hidden>
-          <div class="usuario-cabecalho">
-            <span id="usuario-avatar-grande" class="avatar grande" aria-hidden="true"></span>
-            <span class="usuario-dados">
-              <strong id="usuario-nome"></strong>
-              <small id="usuario-email"></small>
-              <span id="usuario-papel" class="papel"></span>
-            </span>
-          </div>
-          <button id="btn-sair" class="usuario-sair" type="button" role="menuitem">
-            <svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5M21 12H9"/></svg>
-            Sair
-          </button>
-        </div>
-      </div>
-    </header>
+    <button id="menu-abrir" class="menu-icone menu-abrir" type="button" aria-label="Abrir menu" aria-expanded="false" aria-controls="menu">
+      <svg class="ic" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+    </button>
 
     <div class="app-grade">
       <!-- MENU LATERAL: so as opcoes de navegacao (aparece depois do login) -->
       <aside id="menu" class="menu" aria-label="Menu principal">
         <div class="menu-topo">
-          <strong>Menu</strong>
+          <span class="menu-marca"><img src="img/logo.svg" alt="" width="28" height="28"><span>Zela</span></span>
           <button id="menu-fechar" class="menu-icone" type="button" aria-label="Fechar menu">
             <svg class="ic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
           </button>
@@ -59,22 +32,18 @@
 
         <!-- Navegacao do agente -->
         <nav id="nav-agente" class="menu-nav" aria-label="Seções do painel" hidden>
-          <p class="menu-grupo">Painel</p>
           <button type="button" class="menu-item" data-visao="geral" title="Visão geral">
             <svg class="ic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 13h8V3H3v10zM13 21h8V11h-8v10zM13 3v6h8V3h-8zM3 21h8v-6H3v6z"/></svg>
             <span class="menu-rotulo">Visão geral</span>
           </button>
-          <p class="menu-grupo">Atendimento</p>
           <button type="button" class="menu-item ativo" data-visao="ocorrencias" title="Ocorrências">
             <svg class="ic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 12h6M9 16h4"/></svg>
             <span class="menu-rotulo">Ocorrências</span>
           </button>
-          <p class="menu-grupo">Análise</p>
           <button type="button" class="menu-item" data-visao="relatorios" title="Relatórios">
             <svg class="ic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
             <span class="menu-rotulo">Relatórios</span>
           </button>
-          <p class="menu-grupo">Administração</p>
           <button type="button" class="menu-item" data-visao="categorias" title="Categorias">
             <svg class="ic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg>
             <span class="menu-rotulo">Categorias</span>
@@ -86,28 +55,34 @@
         </nav>
 
         <!-- Navegacao do morador -->
-        <nav id="nav-morador" class="menu-nav" aria-label="Minhas ocorrências" hidden>
-          <p class="menu-grupo">Painel</p>
+        <nav id="nav-morador" class="menu-nav" aria-label="Seções do morador" hidden>
           <button type="button" class="menu-item" data-visao="geral" title="Visão geral">
             <svg class="ic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 13h8V3H3v10zM13 21h8V11h-8v10zM13 3v6h8V3h-8zM3 21h8v-6H3v6z"/></svg>
             <span class="menu-rotulo">Visão geral</span>
           </button>
-          <p class="menu-grupo">Ocorrências</p>
-          <button type="button" class="menu-item ativo" data-visao="ocorrencias" title="Minhas ocorrências">
+          <button type="button" class="menu-item ativo" data-visao="ocorrencias" title="Ocorrências">
             <svg class="ic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 12h6M9 16h4"/></svg>
-            <span class="menu-rotulo">Minhas ocorrências</span>
-          </button>
-          <button type="button" class="menu-item" data-visao="nova" title="Nova ocorrência">
-            <svg class="ic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>
-            <span class="menu-rotulo">Nova ocorrência</span>
+            <span class="menu-rotulo">Ocorrências</span>
           </button>
         </nav>
 
         <div class="menu-rodape">
-          <button id="menu-recolher" class="menu-recolher" type="button" aria-pressed="false" title="Recolher menu">
-            <svg class="ic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 17l-5-5 5-5M18 17l-5-5 5-5"/></svg>
-            <span class="menu-rotulo">Recolher menu</span>
+        <div class="usuario">
+          <button id="usuario-botao" class="usuario-botao" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="usuario-painel" title="Minha conta">
+            <span id="usuario-avatar" class="avatar" aria-hidden="true"></span>
+            <span class="usuario-resumo">
+              <span id="usuario-nome" class="usuario-botao-nome"></span>
+              <small id="usuario-email" class="usuario-botao-email"></small>
+            </span>
+            <svg class="ic usuario-seta" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg>
           </button>
+          <div id="usuario-painel" class="usuario-painel" role="menu" aria-label="Minha conta" hidden>
+            <button id="btn-sair" class="usuario-sair" type="button" role="menuitem">
+              <svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5M21 12H9"/></svg>
+              Sair
+            </button>
+          </div>
+        </div>
         </div>
       </aside>
       <div id="menu-fundo" class="menu-fundo"></div>
@@ -116,55 +91,14 @@
         <main id="conteudo" tabindex="-1">
     <p id="aviso-global" class="aviso" role="alert" hidden></p>
 
-    <!-- ENTRADA: login e cadastro (tela dividida: vitrine do sistema + formulario) -->
+    <!-- ENTRADA: login e cadastro (cartao central sobre fundo verde) -->
     <section id="tela-auth" class="entrada" hidden>
-      <div class="entrada-vitrine">
-        <svg id="trilhas" class="trilhas" aria-hidden="true" viewBox="0 0 1000 800" preserveAspectRatio="xMidYMid slice" fill="none"></svg>
-
-        <div class="entrada-marca">
-          <img src="img/logo.svg" alt="" width="40" height="40">
-          <span>Zela</span>
-        </div>
-
-        <!-- Ilustracao decorativa (sem dados reais): uma lista de ocorrencias e uma resposta da prefeitura -->
-        <div class="previa" aria-hidden="true">
-          <div class="vidro vidro-lista">
-            <div class="vidro-topo"><span class="ponto"></span><span class="barra b-24"></span><span class="barra b-10 claro"></span></div>
-            <div class="vidro-linha">
-              <span class="icone-pino"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7zm0 9.5a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5z"/></svg></span>
-              <span class="textos"><span class="barra b-28"></span><span class="barra fina b-16"></span></span>
-              <span class="chip chip-analise">Em análise</span>
-            </div>
-            <div class="vidro-linha">
-              <span class="icone-pino ambar"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7zm0 9.5a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5z"/></svg></span>
-              <span class="textos"><span class="barra b-24"></span><span class="barra fina b-20"></span></span>
-              <span class="chip chip-aberta">Aberta</span>
-            </div>
-            <div class="vidro-linha">
-              <span class="icone-pino claro"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7zm0 9.5a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5z"/></svg></span>
-              <span class="textos"><span class="barra b-32"></span><span class="barra fina b-12"></span></span>
-              <span class="chip chip-resolvida">Resolvida</span>
-            </div>
-          </div>
-
-          <div class="vidro vidro-resposta">
-            <span class="icone-ok"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>
-            <span class="textos"><span class="barra b-75"></span><span class="barra fina b-50"></span></span>
-            <span class="chip chip-resposta">Respondida</span>
-          </div>
-        </div>
-
-        <div class="entrada-texto">
-          <h2>Seu bairro, mais perto da prefeitura.</h2>
-          <p>Registre buracos, lixo e iluminação e acompanhe cada etapa, do aviso até a resposta.</p>
-        </div>
-      </div>
-
-      <div class="entrada-painel">
-        <div class="mancha mancha-1" aria-hidden="true"></div>
-        <div class="mancha mancha-2" aria-hidden="true"></div>
-
         <div class="entrada-caixa">
+          <div class="entrada-marca">
+            <img src="img/logo.svg" alt="" width="56" height="56">
+            <span>Zela</span>
+          </div>
+
           <h1 id="titulo-entrada">Bem-vindo de volta</h1>
           <p id="subtitulo-entrada" class="entrada-sub">Entre com o seu e-mail e a sua senha.</p>
 
@@ -213,7 +147,6 @@
           <p id="troca-login" class="entrada-troca">Ainda não tem conta? <button type="button" class="link" id="ir-cadastro">Criar conta</button></p>
           <p id="troca-cadastro" class="entrada-troca" hidden>Já tem conta? <button type="button" class="link" id="ir-login">Entrar</button></p>
         </div>
-      </div>
     </section>
 
     <!-- APLICACAO LOGADA -->
@@ -225,7 +158,7 @@
             <h1 id="geral-titulo">Visão geral</h1>
             <p id="geral-desc"></p>
           </div>
-          <button type="button" id="btn-geral-atualizar" class="secundario"><span>Atualizar</span></button>
+          <button type="button" id="btn-geral-nova" hidden><span>Nova ocorrência</span></button>
         </div>
         <div id="geral-conteudo"></div>
       </div>
@@ -273,33 +206,6 @@
 
       </div>
 
-      <!-- Nova ocorrencia e edicao (morador) -->
-      <div id="visao-nova" hidden>
-        <div class="pagina-topo">
-          <div>
-            <h1 id="titulo-form">Nova ocorrência</h1>
-            <p>Descreva o problema com detalhes para a prefeitura conseguir atender.</p>
-          </div>
-        </div>
-
-        <div id="bloco-morador" class="cartao">
-          <form id="form-ocorrencia" class="grade">
-            <label>Categoria <select name="categoriaId" id="sel-categoria" required></select></label>
-            <label>Título <input name="titulo" required minlength="5" maxlength="100" placeholder="Ex.: Buraco grande na rua"></label>
-            <label>Bairro <input name="bairro" required minlength="2" maxlength="60"></label>
-            <label>Endereço <input name="endereco" required minlength="5" maxlength="150" placeholder="Rua, número"></label>
-            <label class="larga">Descrição
-              <textarea name="descricao" required minlength="10" maxlength="1000" rows="3"
-                placeholder="Descreva o problema com detalhes"></textarea></label>
-            <div class="acoes larga">
-              <button type="submit" id="btn-enviar-ocorrencia"><span>Registrar ocorrência</span></button>
-              <button type="button" id="btn-cancelar-edicao" class="secundario" hidden>Cancelar edição</button>
-            </div>
-          </form>
-          <p id="msg-ocorrencia" role="alert" hidden></p>
-        </div>
-      </div>
-
       <!-- Relatorios (agente) -->
       <div id="visao-relatorios" hidden>
         <div class="pagina-topo">
@@ -309,17 +215,19 @@
           </div>
         </div>
 
-        <div class="cartao">
-          <h2>Ocorrências por bairro</h2>
-          <p class="pequeno">Cada barra mostra como as ocorrências do bairro estão distribuídas por status.</p>
-          <div id="rel-grafico-bairros" class="grafico-caixa"></div>
-          <div id="rel-bairros" class="lista"></div>
-        </div>
-        <div class="cartao">
-          <h2>Tempo médio de resolução por categoria</h2>
-          <p class="pequeno">Compara a média de dias das ocorrências resolvidas com o prazo da categoria (a marca tracejada). "Em atraso" são as ainda abertas que já passaram do prazo.</p>
-          <div id="rel-grafico-tempo" class="grafico-caixa"></div>
-          <div id="rel-tempo" class="lista"></div>
+        <div class="colunas">
+          <div class="cartao">
+            <h2>Ocorrências por bairro</h2>
+            <p class="pequeno">Cada barra mostra como as ocorrências do bairro estão distribuídas por status.</p>
+            <div id="rel-grafico-bairros" class="grafico-caixa"></div>
+            <div id="rel-bairros" class="lista"></div>
+          </div>
+          <div class="cartao">
+            <h2>Tempo médio de resolução por categoria</h2>
+            <p class="pequeno">Compara a média de dias das ocorrências resolvidas com o prazo da categoria (a marca tracejada). "Em atraso" são as ainda abertas que já passaram do prazo.</p>
+            <div id="rel-grafico-tempo" class="grafico-caixa"></div>
+            <div id="rel-tempo" class="lista"></div>
+          </div>
         </div>
       </div>
 
@@ -332,23 +240,25 @@
           </div>
         </div>
 
-        <div class="cartao">
-          <h2>Novo agente da prefeitura</h2>
-          <form id="form-agente" class="grade">
-            <label>Nome <input name="nome" required minlength="2" maxlength="100" autocomplete="off"></label>
-            <label>E-mail <input name="email" type="email" required autocomplete="off"></label>
-            <label>Senha inicial (8+ caracteres, com letra e número)
-              <input name="senha" type="password" required minlength="8" autocomplete="new-password"></label>
-            <div class="acoes">
-              <button type="submit" id="btn-enviar-agente"><span>Cadastrar agente</span></button>
-            </div>
-          </form>
-          <p class="pequeno">O novo agente entra com este e-mail e esta senha e passa a ver e atender todas as ocorrências. Informe a senha por um canal seguro.</p>
-          <p id="msg-novo-agente" role="alert" hidden></p>
-        </div>
-        <div class="cartao">
-          <h2>Agentes cadastrados</h2>
-          <div id="lista-agentes" class="lista"></div>
+        <div class="colunas formulario-lista">
+          <div class="cartao">
+            <h2>Novo agente da prefeitura</h2>
+            <form id="form-agente" class="grade">
+              <label>Nome <input name="nome" required minlength="2" maxlength="100" autocomplete="off"></label>
+              <label>E-mail <input name="email" type="email" required autocomplete="off"></label>
+              <label>Senha inicial (8+ caracteres, com letra e número)
+                <input name="senha" type="password" required minlength="8" autocomplete="new-password"></label>
+              <div class="acoes">
+                <button type="submit" id="btn-enviar-agente"><span>Cadastrar agente</span></button>
+              </div>
+            </form>
+            <p class="pequeno">O novo agente entra com este e-mail e esta senha e passa a ver e atender todas as ocorrências. Informe a senha por um canal seguro.</p>
+            <p id="msg-novo-agente" role="alert" hidden></p>
+          </div>
+          <div class="cartao">
+            <h2>Agentes cadastrados</h2>
+            <div id="lista-agentes" class="lista"></div>
+          </div>
         </div>
       </div>
 
@@ -361,21 +271,23 @@
           </div>
         </div>
 
-        <div class="cartao">
-          <h2 id="titulo-form-categoria">Nova categoria</h2>
-          <form id="form-categoria" class="grade">
-            <label>Nome <input name="nome" required minlength="2" maxlength="60" placeholder="Ex.: Calçada quebrada"></label>
-            <label>Prazo de atendimento (dias) <input name="prazoDias" type="number" required min="1" max="365" step="1"></label>
-            <div class="acoes">
-              <button type="submit" id="btn-enviar-categoria"><span>Criar categoria</span></button>
-              <button type="button" id="btn-cancelar-categoria" class="secundario" hidden>Cancelar edição</button>
-            </div>
-          </form>
-          <p id="msg-categoria" role="alert" hidden></p>
-        </div>
-        <div class="cartao">
-          <h2>Categorias cadastradas</h2>
-          <div id="lista-categorias" class="lista"></div>
+        <div class="colunas formulario-lista">
+          <div class="cartao">
+            <h2 id="titulo-form-categoria">Nova categoria</h2>
+            <form id="form-categoria" class="grade">
+              <label>Nome <input name="nome" required minlength="2" maxlength="60" placeholder="Ex.: Calçada quebrada"></label>
+              <label>Prazo de atendimento (dias) <input name="prazoDias" type="number" required min="1" max="365" step="1"></label>
+              <div class="acoes">
+                <button type="submit" id="btn-enviar-categoria"><span>Criar categoria</span></button>
+                <button type="button" id="btn-cancelar-categoria" class="secundario" hidden>Cancelar edição</button>
+              </div>
+            </form>
+            <p id="msg-categoria" role="alert" hidden></p>
+          </div>
+          <div class="cartao">
+            <h2>Categorias cadastradas</h2>
+            <div id="lista-categorias" class="lista"></div>
+          </div>
         </div>
       </div>
     </section>
@@ -383,6 +295,36 @@
       </div>
     </div>
   </div>
+
+    <!-- Nova ocorrencia e edicao (morador): cartao no meio da tela -->
+    <dialog id="modal-ocorrencia" class="modal" aria-labelledby="titulo-form">
+      <div class="modal-caixa">
+        <div class="modal-topo">
+          <div>
+            <h2 id="titulo-form">Nova ocorrência</h2>
+            <p>Descreva o problema com detalhes para a prefeitura conseguir atender.</p>
+          </div>
+          <button type="button" id="btn-fechar-modal" class="menu-icone" aria-label="Fechar">
+            <svg class="ic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+          </button>
+        </div>
+
+          <form id="form-ocorrencia" class="grade">
+            <label>Categoria <select name="categoriaId" id="sel-categoria" required></select></label>
+            <label>Título <input name="titulo" required minlength="5" maxlength="100" placeholder="Ex.: Buraco grande na rua"></label>
+            <label>Bairro <input name="bairro" required minlength="2" maxlength="60"></label>
+            <label>Endereço <input name="endereco" required minlength="5" maxlength="150" placeholder="Rua, número"></label>
+            <label class="larga">Descrição
+              <textarea name="descricao" required minlength="10" maxlength="1000" rows="3"
+                placeholder="Descreva o problema com detalhes"></textarea></label>
+            <div class="acoes larga">
+              <button type="submit" id="btn-enviar-ocorrencia"><span>Registrar ocorrência</span></button>
+              <button type="button" id="btn-cancelar-ocorrencia" class="secundario">Cancelar</button>
+            </div>
+          </form>
+          <p id="msg-ocorrencia" role="alert" hidden></p>
+      </div>
+    </dialog>
 
   <script type="module" src="js/app.js"></script>
 </body>
