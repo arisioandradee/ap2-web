@@ -1,3 +1,7 @@
+// Zela: ponto de entrada do servidor (camada HTTP).
+// Monta os middlewares, serve o front end de publico/ e liga um Router por recurso.
+// Nao tem regra de negocio nem SQL.
+
 require('dotenv').config();
 const path = require('path');
 const express = require('express');
@@ -11,8 +15,10 @@ const relatoriosRotas = require('./rotas/relatoriosRotas');
 const agentesRotas = require('./rotas/agentesRotas');
 
 const app = express();
+// SEGURANCA: nao anuncia a tecnologia do servidor (facilitaria procurar falhas conhecidas).
 app.disable('x-powered-by');
 app.use(seguranca);
+// SEGURANCA: limita o corpo a 10 kb, para ninguem derrubar o servidor com um JSON gigante.
 app.use(express.json({ limit: '10kb' }));
 app.use(express.static(path.join(__dirname, 'publico'))); // front end
 
@@ -23,6 +29,7 @@ app.use('/relatorios', relatoriosRotas);
 app.use('/agentes', agentesRotas);
 
 app.use((_req, res) => res.status(404).json({ erro: 'Rota não encontrada' }));
+// por ultimo: recebe os erros lancados por qualquer rota ou middleware acima
 app.use(tratarErros);
 
 module.exports = app;

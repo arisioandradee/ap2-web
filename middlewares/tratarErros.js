@@ -1,3 +1,5 @@
+// Camada de middleware: transforma qualquer erro em resposta HTTP, em um unico lugar.
+
 const { ErroApp } = require('../servicos/erros');
 
 // Tratamento CENTRALIZADO de erros: as rotas so lancam; aqui vira resposta HTTP.

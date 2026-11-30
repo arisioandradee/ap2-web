@@ -1,3 +1,5 @@
+// Camada de rotas (HTTP): cadastro e login, publicas.
+
 const express = require('express');
 const auth = require('../servicos/authServico');
 const limitarLogin = require('../middlewares/limitarLogin');

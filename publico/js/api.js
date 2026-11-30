@@ -12,6 +12,8 @@ export class ErroApi extends Error {
 
 // Atencao: o usuario guardado aqui serve SO para exibir o nome/papel na tela.
 // Quem decide o que e permitido e o servidor, olhando o token verificado.
+// SEGURANCA (decisao): o token fica no localStorage por ser simples em um front sem framework.
+// O risco e o roubo por XSS, reduzido com textContent e com a CSP do servidor.
 export const sessao = {
   get token() { return localStorage.getItem(CHAVE_TOKEN); },
   get usuario() {
@@ -30,6 +32,7 @@ export const sessao = {
 export async function api(caminho, { metodo = 'GET', corpo } = {}) {
   const headers = {};
   if (corpo) headers['Content-Type'] = 'application/json';
+  // SEGURANCA (CSRF): o token vai no cabecalho, e nao em cookie; o navegador nao o envia sozinho a pedido de outro site.
   if (sessao.token) headers.Authorization = `Bearer ${sessao.token}`;
 
   let resposta;

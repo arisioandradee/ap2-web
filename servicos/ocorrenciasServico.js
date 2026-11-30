@@ -1,3 +1,7 @@
+// Camada de servico: regras de negocio das ocorrencias.
+// E aqui que o servidor garante as regras (marcadas como REGRA R1..R8, a mesma numeracao do README),
+// mesmo que alguem chame a API direto, sem passar pela tela.
+
 const ocorrencias = require('../dados/ocorrenciasDados');
 const categorias = require('../dados/categoriasDados');
 const { ErroApp } = require('./erros');
@@ -7,7 +11,17 @@ const STATUS = ['aberta', 'em_analise', 'resolvida', 'rejeitada'];
 const LIMITE_PADRAO = 10;
 const LIMITE_MAXIMO = 50;
 
-// Le um numero inteiro da query string (sempre texto). Ausente -> padrao; invalido -> 400.
+/**
+ * Le um numero inteiro da query string, que chega sempre como texto.
+ *
+ * @param {*} valor valor recebido
+ * @param {number} padrao usado quando o parametro nao vem
+ * @param {string} nome nome do parametro, para a mensagem de erro
+ * @param {number} minimo menor valor aceito
+ * @param {number} maximo maior valor aceito
+ * @returns {number} o inteiro validado
+ * @throws {ErroApp} 400 se nao for um inteiro dentro da faixa
+ */
 function lerInteiro(valor, padrao, nome, minimo, maximo) {
   if (valor === undefined || valor === '') return padrao;
   if (!/^\d+$/.test(String(valor)) || Number(valor) < minimo || Number(valor) > maximo)
@@ -15,10 +29,22 @@ function lerInteiro(valor, padrao, nome, minimo, maximo) {
   return Number(valor);
 }
 
+/**
+ * Define o escopo da consulta pelo papel.
+ * REGRA R2 / SEGURANCA: o filtro por dono sai do TOKEN, nunca de um parametro da requisicao.
+ *
+ * @param {{sub: number, papel: string}} usuario conteudo do token
+ * @returns {number|undefined} id do morador, ou undefined (sem filtro) para o agente
+ */
 const dono = (usuario) => (usuario.papel === 'morador' ? usuario.sub : undefined); // escopo vem do TOKEN
 
-// GET /ocorrencias/resumo: numeros para os cartoes e graficos da "Visao geral".
-// Morador ve so as dele; agente ve tudo. Todos os status aparecem (mesmo com zero).
+/**
+ * Numeros dos cartoes e graficos da Visao geral (GET /ocorrencias/resumo).
+ * Todos os status aparecem, mesmo com zero, para a tela nao precisar adivinhar.
+ *
+ * @param {{sub: number, papel: string}} usuario conteudo do token (o morador ve so os dele)
+ * @returns {{total: number, porStatus: object, emAtraso: number, tempoMedioDias: number|null, porCategoria: object[]}}
+ */
 function resumo(usuario) {
   const bruto = ocorrencias.resumo({ autorId: dono(usuario) });
   const porStatus = Object.fromEntries(STATUS.map((s) => [s, 0]));
@@ -32,7 +58,15 @@ function resumo(usuario) {
   };
 }
 
-// GET /ocorrencias/serie?dias=30: criadas e resolvidas por dia, com os dias sem movimento zerados.
+/**
+ * Ocorrencias criadas e resolvidas por dia (GET /ocorrencias/serie).
+ * Os dias sem movimento entram zerados, para o grafico nao pular datas.
+ *
+ * @param {{sub: number, papel: string}} usuario conteudo do token
+ * @param {{dias?: string}} consulta query string; "dias" de 7 a 90 (padrao 30)
+ * @returns {Array<{dia: string, criadas: number, resolvidas: number}>}
+ * @throws {ErroApp} 400 se "dias" for invalido
+ */
 function serie(usuario, { dias } = {}) {
   const quantidade = lerInteiro(dias, 30, 'dias', 7, 90);
   const hoje = Date.now();
@@ -45,8 +79,16 @@ function serie(usuario, { dias } = {}) {
   return lista.map((dia) => ({ dia, criadas: criadasPorDia.get(dia) ?? 0, resolvidas: resolvidasPorDia.get(dia) ?? 0 }));
 }
 
-// GET /ocorrencias: o morador so enxerga o que e dele; o agente enxerga tudo. O filtro por dono
-// vem do TOKEN, nunca de parametro da requisicao. A resposta e paginada (padrao 10, maximo 50).
+/**
+ * Lista paginada de ocorrencias (GET /ocorrencias).
+ * REGRA R2: o morador so enxerga as proprias; o agente enxerga todas. A paginacao (maximo 50) impede
+ * pedir a tabela inteira de uma vez.
+ *
+ * @param {{sub: number, papel: string}} usuario conteudo do token
+ * @param {{status?: string, bairro?: string, pagina?: string, limite?: string}} consulta query string
+ * @returns {{itens: object[], total: number, pagina: number, limite: number, totalPaginas: number}}
+ * @throws {ErroApp} 400 se algum filtro for invalido
+ */
 function listar(usuario, { status, bairro, pagina, limite } = {}) {
   if (status && !STATUS.includes(status)) throw new ErroApp(400, 'status inválido');
   // a query string pode trazer lista/objeto (?bairro=a&bairro=b): so texto e aceito
@@ -55,6 +97,7 @@ function listar(usuario, { status, bairro, pagina, limite } = {}) {
   const porPagina = lerInteiro(limite, LIMITE_PADRAO, 'limite', 1, LIMITE_MAXIMO);
 
   const filtros = {
+    // REGRA R2 aplicada aqui: o morador recebe o filtro pelo proprio id, vindo do token.
     autorId: usuario.papel === 'morador' ? usuario.sub : undefined,
     status,
     bairro,
@@ -72,8 +115,14 @@ function listar(usuario, { status, bairro, pagina, limite } = {}) {
 
 const MENSAGEM_DUPLICADA = 'Você já tem uma ocorrência em aberto dessa categoria nesse endereço';
 
-// Valida e normaliza os campos que o morador informa (usado ao criar e ao editar).
-// Devolve so os campos do corpo; quem e o autor NUNCA vem daqui.
+/**
+ * Valida e normaliza os campos informados pelo morador (usada ao criar e ao editar).
+ * Devolve so os campos permitidos: quem e o autor e qual o status NUNCA vem do corpo.
+ *
+ * @param {object} corpo corpo recebido
+ * @returns {{categoriaId: number, titulo: string, descricao: string, bairro: string, endereco: string}}
+ * @throws {ErroApp} 400 campos invalidos ou categoria inexistente
+ */
 function validarCampos(corpo) {
   const { categoriaId, titulo, descricao, bairro, endereco } = corpo || {};
 
@@ -101,14 +150,23 @@ function validarCampos(corpo) {
   };
 }
 
-// POST /ocorrencias (morador)
-// REGRA: o mesmo morador nao mantem duas ocorrencias ATIVAS da mesma categoria no mesmo
-// endereco (409). O indice ux_ocorrencia_ativa_duplicada do banco e a ultima barreira
-// caso duas requisicoes cheguem ao mesmo tempo.
+/**
+ * Registra uma ocorrencia (POST /ocorrencias, morador).
+ *
+ * REGRA R3: o mesmo morador nao mantem duas ocorrencias ATIVAS da mesma categoria no mesmo endereco.
+ * A checagem abaixo da a mensagem clara; o indice unico parcial ux_ocorrencia_ativa_duplicada
+ * garante a regra mesmo com duas requisicoes simultaneas.
+ *
+ * @param {{sub: number}} usuario conteudo do token (o autor vem daqui, nunca do corpo)
+ * @param {object} corpo campos da ocorrencia
+ * @returns {object} a ocorrencia criada
+ * @throws {ErroApp} 400 campos invalidos; 409 duplicada
+ */
 function criar(usuario, corpo) {
   const campos = validarCampos(corpo);
   const dados = { ...campos, autorId: usuario.sub }; // autor vem do TOKEN verificado
 
+  // REGRA R3 verificada aqui.
   if (ocorrencias.existeAtivaDuplicada(dados.autorId, dados.categoriaId, dados.endereco))
     throw new ErroApp(409, MENSAGEM_DUPLICADA);
 
@@ -130,10 +188,19 @@ const TRANSICOES = {
 const FINAIS = ['resolvida', 'rejeitada'];
 const ROTULO = { aberta: 'aberta', em_analise: 'em análise', resolvida: 'resolvida', rejeitada: 'rejeitada' };
 
-// PATCH /ocorrencias/:id/status (agente)
-// REGRA 1: o status so avanca (409 para qualquer transicao fora de TRANSICOES).
-// REGRA 2: resolver ou rejeitar exige comentario de resposta/justificativa (400).
-// REGRA 3: a mudanca e o registro no historico acontecem na MESMA transacao.
+/**
+ * Muda o status de uma ocorrencia (PATCH /ocorrencias/:id/status, agente).
+ *
+ * REGRA R4: o status so avanca, conforme TRANSICOES.
+ * REGRA R5: resolver ou rejeitar exige comentario de pelo menos 5 caracteres.
+ * REGRA R7: a mudanca e o historico sao gravados na mesma transacao.
+ *
+ * @param {{sub: number}} usuario agente que esta mudando (vem do token)
+ * @param {number} id id da ocorrencia
+ * @param {{status: string, comentario?: string}} corpo novo status e comentario
+ * @returns {object} a ocorrencia atualizada
+ * @throws {ErroApp} 400 dados invalidos; 404 nao existe; 409 transicao proibida ou alterada por outra pessoa
+ */
 function mudarStatus(usuario, id, corpo) {
   const { status, comentario } = corpo || {};
   const texto = typeof comentario === 'string' ? comentario.trim() : '';
@@ -142,6 +209,7 @@ function mudarStatus(usuario, id, corpo) {
   if (!STATUS.includes(status)) erros.push(`status deve ser um de: ${STATUS.join(', ')}`);
   if (comentario != null && typeof comentario !== 'string') erros.push('comentario deve ser texto');
   if (texto.length > 500) erros.push('comentario deve ter até 500 caracteres');
+  // REGRA R5 verificada aqui.
   if (FINAIS.includes(status) && texto.length < 5)
     erros.push('comentario (mínimo de 5 caracteres) é obrigatório para resolver ou rejeitar');
   if (erros.length) throw new ErroApp(400, 'Dados inválidos', erros);
@@ -149,9 +217,11 @@ function mudarStatus(usuario, id, corpo) {
   const atual = ocorrencias.buscarPorId(id);
   if (!atual) throw new ErroApp(404, 'Ocorrência não encontrada');
 
+  // REGRA R4 verificada aqui.
   if (!TRANSICOES[atual.status].includes(status))
     throw new ErroApp(409, `Não é possível mudar de ${ROTULO[atual.status]} para ${ROTULO[status]}`);
 
+  // REGRA R7: grava status e historico juntos; devolve false se o status mudou no meio do caminho.
   const gravou = ocorrencias.mudarStatusComHistorico({
     id,
     agenteId: usuario.sub, // quem mudou vem do TOKEN
@@ -165,38 +235,77 @@ function mudarStatus(usuario, id, corpo) {
   return ocorrencias.buscarPorId(id);
 }
 
-// Busca a ocorrencia e confere o acesso: 404 se nao existe; 403 se o morador tenta
-// ver a ocorrencia de outra pessoa (o agente ve todas). O papel vem do TOKEN.
+/**
+ * Busca a ocorrencia e confere se quem pede pode ve-la.
+ * REGRA R2 / SEGURANCA (IDOR): trocar o id na URL nao da acesso a ocorrencia de outro morador.
+ *
+ * @param {{sub: number, papel: string}} usuario conteudo do token
+ * @param {number} id id pedido
+ * @returns {object} a ocorrencia
+ * @throws {ErroApp} 404 nao existe; 403 se for de outro morador
+ */
 function buscarComAcesso(usuario, id) {
   const o = ocorrencias.buscarPorId(id);
   if (!o) throw new ErroApp(404, 'Ocorrência não encontrada');
+  // REGRA R2: dono do recurso conferido aqui.
   if (usuario.papel === 'morador' && o.autor_id !== usuario.sub)
     throw new ErroApp(403, 'Você só pode ver as suas próprias ocorrências');
   return o;
 }
 
-// GET /ocorrencias/:id
+/**
+ * Detalhe de uma ocorrencia (GET /ocorrencias/:id).
+ *
+ * @param {{sub: number, papel: string}} usuario conteudo do token
+ * @param {number} id id da ocorrencia
+ * @returns {object} a ocorrencia
+ * @throws {ErroApp} 404 nao existe; 403 sem acesso
+ */
 const obter = (usuario, id) => buscarComAcesso(usuario, id);
 
-// GET /ocorrencias/:id/historico (mesma regra de acesso)
+/**
+ * Linha do tempo de uma ocorrencia (GET /ocorrencias/:id/historico), com a mesma regra de acesso.
+ *
+ * @param {{sub: number, papel: string}} usuario conteudo do token
+ * @param {number} id id da ocorrencia
+ * @returns {object[]} mudancas de status, da mais antiga para a mais nova
+ * @throws {ErroApp} 404 nao existe; 403 sem acesso
+ */
 function historico(usuario, id) {
   buscarComAcesso(usuario, id);
   return ocorrencias.historico(id);
 }
 
-// Para editar ou remover: so o AUTOR (403) e somente enquanto estiver "aberta" (409).
-// Depois que a prefeitura comecou a analisar, o registro vira historico e nao muda mais.
+/**
+ * Confere se a ocorrencia pode ser editada ou removida por quem pede.
+ * REGRA R6: so o autor, e somente enquanto estiver "aberta". Depois que a prefeitura comeca a
+ * analisar, o registro vira historico e nao muda mais.
+ *
+ * @param {{sub: number}} usuario conteudo do token
+ * @param {number} id id da ocorrencia
+ * @returns {object} a ocorrencia
+ * @throws {ErroApp} 404 nao existe; 403 nao e o autor; 409 nao esta mais aberta
+ */
 function buscarEditavel(usuario, id) {
   const o = ocorrencias.buscarPorId(id);
   if (!o) throw new ErroApp(404, 'Ocorrência não encontrada');
+  // REGRA R6 verificada aqui: primeiro o dono, depois o status.
   if (o.autor_id !== usuario.sub) throw new ErroApp(403, 'Só o autor pode alterar esta ocorrência');
   if (o.status !== 'aberta')
     throw new ErroApp(409, `Ocorrência ${ROTULO[o.status]} não pode mais ser alterada`);
   return o;
 }
 
-// PUT /ocorrencias/:id (morador)
-// Tambem confere a duplicata ao mudar categoria ou endereco (ignorando a propria ocorrencia).
+/**
+ * Edita a propria ocorrencia (PUT /ocorrencias/:id, morador).
+ * A REGRA R3 (duplicata) vale tambem na edicao, ignorando a propria ocorrencia.
+ *
+ * @param {{sub: number}} usuario conteudo do token
+ * @param {number} id id da ocorrencia
+ * @param {object} corpo novos campos
+ * @returns {object} a ocorrencia atualizada
+ * @throws {ErroApp} 400 campos invalidos; 403 nao e o autor; 404 nao existe; 409 nao esta aberta ou duplicada
+ */
 function atualizar(usuario, id, corpo) {
   buscarEditavel(usuario, id);
   const dados = validarCampos(corpo);
@@ -213,14 +322,30 @@ function atualizar(usuario, id, corpo) {
   return ocorrencias.buscarPorId(id);
 }
 
-// DELETE /ocorrencias/:id (morador)
+/**
+ * Remove a propria ocorrencia (DELETE /ocorrencias/:id, morador).
+ *
+ * @param {{sub: number}} usuario conteudo do token
+ * @param {number} id id da ocorrencia
+ * @returns {void}
+ * @throws {ErroApp} 403 nao e o autor; 404 nao existe; 409 nao esta aberta
+ */
 function remover(usuario, id) {
   buscarEditavel(usuario, id);
   ocorrencias.remover(id);
 }
 
-// GET /relatorios/por-bairro e GET /relatorios/tempo-medio (somente agente; a rota exige o papel)
+/**
+ * Relatorio por bairro e status. O acesso exclusivo do agente e garantido na rota.
+ *
+ * @returns {object[]} totais por bairro
+ */
 const relatorioPorBairro = () => ocorrencias.relatorioPorBairro();
+/**
+ * Relatorio de tempo medio de resolucao contra o prazo de cada categoria (rota exclusiva do agente).
+ *
+ * @returns {object[]} uma linha por categoria
+ */
 const relatorioTempoMedio = () => ocorrencias.relatorioTempoMedio();
 
 module.exports = {
