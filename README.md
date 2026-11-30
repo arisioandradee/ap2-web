@@ -5,6 +5,22 @@ Sistema web em que **moradores registram problemas do bairro** (buraco, poste ap
 > Projeto final — Linguagens e Tecnologias para Desenvolvimento WEB (UniCatólica Quixadá).
 > Stack: Node.js + Express + SQLite (better-sqlite3) + bcrypt + JWT + front end em HTML/CSS/JS puro.
 
+## Telas
+
+| Entrada | Visão geral (agente) |
+|---|---|
+| ![Tela de entrada](docs/img/entrada.png) | ![Visão geral com indicadores e gráficos](docs/img/visao-geral.png) |
+
+| Ocorrências (agente) | Relatórios (agente) |
+|---|---|
+| ![Lista de ocorrências com filtros e mudança de status](docs/img/ocorrencias.png) | ![Relatórios por bairro e tempo médio contra o prazo](docs/img/relatorios.png) |
+
+**Nova ocorrência (morador)**
+
+![Formulário de nova ocorrência em um cartão no meio da tela](docs/img/nova-ocorrencia.png)
+
+As imagens usam os dados fictícios do `npm run seed:demo`.
+
 ## 1. Atores e principais casos de uso
 
 | Ator | Casos de uso |
@@ -16,11 +32,11 @@ Sistema web em que **moradores registram problemas do bairro** (buraco, poste ap
 
 | Quem | Tela |
 |---|---|
-| Todos | **entrar** e **criar conta**, em tela dividida (vitrine do sistema com ondas animadas de um lado, formulário do outro; no celular a vitrine vira uma faixa no topo), com olho para mostrar a senha, requisitos da senha marcados enquanto se digita, botão com "carregando" e avisos de erro do servidor; detalhe da ocorrência com prazo e linha do tempo do histórico |
-| Morador | **Minha visão geral** (só os números das próprias ocorrências), menu **Minhas ocorrências** (lista com editar e remover enquanto abertas) e **Nova ocorrência** (o mesmo formulário serve para editar) |
+| Todos | **entrar** e **criar conta**, em um cartão central sobre fundo verde, com olho para mostrar a senha, requisitos da senha marcados enquanto se digita, botão com "carregando" e avisos de erro do servidor; detalhe da ocorrência com prazo e linha do tempo do histórico |
+| Morador | **Minha visão geral** (só os números das próprias ocorrências), menu **Ocorrências** (histórico do que registrou, com editar e remover enquanto abertas, e o botão **Nova ocorrência**, que abre um cartão no meio da tela; o mesmo cartão serve para editar) |
 | Agente | **Visão geral** (indicadores e gráficos: rosca por status, por categoria e criadas × resolvidas por dia), menu **Ocorrências** (filtros e mudança de status com comentário), **Relatórios** (barras empilhadas por bairro e tempo médio contra o prazo), **Categorias** (criar, editar e excluir) e **Agentes** (cadastrar e listar) |
 
-**Navegação da área logada:** barra do topo com a marca, o nome da seção e o **avatar do usuário no canto superior direito** (painel com nome, e-mail, papel e **Sair**); **menu lateral** só com as opções de cada papel, em grupos (agente: Atendimento, Análise e Administração; morador: Ocorrências). No computador o menu pode ser **recolhido** (só ícones; a escolha fica guardada no navegador); no celular ele vira uma **gaveta** aberta pelo botão de menu e fechada ao escolher uma opção, tocar no fundo ou apertar Esc.
+**Navegação da área logada:** **menu lateral** com a marca no topo, as opções de cada papel e o **avatar do usuário no rodapé** (com nome e e-mail; ao clicar aparece o **Sair**). No celular o menu vira uma **gaveta** aberta por um botão flutuante e fechada ao escolher uma opção, tocar no fundo ou apertar Esc.
 
 O front funciona no celular (layout responsivo), tem foco visível para quem usa o teclado e link "Pular para o conteúdo". A marca em `publico/img/logo.svg` é provisória: para usar a logo oficial, basta substituir esse arquivo (mantendo o nome).
 
@@ -30,7 +46,7 @@ Requer **Node.js 22 ou superior** (exigência do `better-sqlite3`).
 
 ```bash
 npm install
-cp .env.example .env      # depois edite o .env e preencha o JWT_SECRET
+cp .env.example .env      # depois edite o .env e preencha o JWT_SECRET (os demais são opcionais)
 npm run seed              # cria o banco e os dados de demonstração
 npm start                 # http://localhost:3000
 ```
@@ -121,8 +137,11 @@ rotas/        HTTP fino (sem SQL, sem regra)
 servicos/     regras de negócio (lançam ErroApp com status HTTP)
 dados/        SQL parametrizado + schema.sql
 middlewares/  autenticar (401), exigirPapel (403), tratarErros, seguranca
-publico/      front end (api.js, ui.js, app.js; quatro estados de tela)
-testes/       api.test.js: testes de integração da API (43); front/: testes do front com jsdom (44)
+publico/      front end em módulos (quatro estados de tela)
+  js/app.js   ponto de entrada: só liga as telas
+  js/telas/   um módulo por tela: entrada, navegacao, visaoGeral, ocorrencias, detalhe, formulario, relatorios, categorias, agentes
+  js/         apoio: api, ui, graficos, icones, formatar, senha
+testes/       api.test.js: testes de integração da API (48); front/: testes do front com jsdom (58)
 docs/         roteiro de curl da demonstração (exemplos-curl.md)
 ```
 
@@ -163,9 +182,9 @@ Veja [`dados/schema.sql`](dados/schema.sql): `usuarios`, `categorias`, `ocorrenc
 | **Token em `localStorage`** | simples para um front sem framework | cookie `HttpOnly` evita roubo por XSS, mas exigiria proteção contra CSRF; aqui o risco de XSS é reduzido por `textContent` e CSP |
 | **Limite de tentativas de login por e-mail e por IP**, feito sem biblioteca, em memória | trava a adivinhação de senha; conta só as falhas (401) e trata e-mail inexistente igual ao existente, para não revelar quem tem conta | quem erra 5 vezes a senha de alguém bloqueia aquela conta por 15 minutos (aceito); em memória, reiniciar o servidor zera os contadores, e com vários servidores seria preciso um armazenamento compartilhado (ex.: Redis) |
 | **Datas em UTC no banco**, convertidas para o horário local no front | evita erro de fuso e deixa os relatórios coerentes | |
-| **Fontes do sistema e animação só com CSS** na tela de entrada (sem fontes da internet e sem biblioteca de animação) | o CSP `default-src 'self'` bloqueia fontes e estilos externos, e a demonstração precisa funcionar sem internet; as ondas são SVG gerado em `js/entrada.js` e animado por CSS, e respeitam `prefers-reduced-motion` | as fontes de um serviço externo dariam um visual mais uniforme entre computadores |
-| **Menu lateral só com as opções e usuário no avatar do topo**; "Nova ocorrência" é uma seção própria do morador | cada papel vê só o que pode usar, agrupado por assunto; a conta (nome, papel e Sair) fica sempre no mesmo lugar, no canto superior direito, sem ocupar espaço do menu; separar "Minhas ocorrências" de "Nova ocorrência" deixa clara a navegação do morador | o item ativo vem do que está na tela e o menu é só visual: a permissão de cada seção continua sendo conferida pelo servidor (401/403) |
-| **Testes do front sem navegador**: `ui.js` e `api.js` rodam no `jsdom` (DOM simulado) com `fetch` falso; as contas de prazo e formatação ficam em `formatar.js`, puras | testa de verdade os quatro estados de tela, o token no cabeçalho, o tratamento de 401 e a proteção contra XSS, rodando em segundos e com `npm test` | o fluxo completo na tela (cliques e formulários) foi conferido à mão no navegador; um teste de ponta a ponta exigiria uma ferramenta como o Playwright. O `publico/package.json` (`"type": "module"`) existe só para o Node reconhecer os módulos do front |
+| **Fontes do sistema** (sem fontes da internet) | o CSP `default-src 'self'` bloqueia fontes e estilos externos, e a demonstração precisa funcionar sem internet | as fontes de um serviço externo dariam um visual mais uniforme entre computadores |
+| **Menu lateral só com as opções e usuário no avatar do rodapé**; "Nova ocorrência" abre em um cartão sobre a própria lista | cada papel vê só o que pode usar; a conta (nome, e-mail e Sair) fica sempre no mesmo lugar, no rodapé do menu; o morador tem uma única seção de Ocorrências, com o histórico e o botão de registrar, sem sair da lista | o item ativo vem do que está na tela e o menu é só visual: a permissão de cada seção continua sendo conferida pelo servidor (401/403) |
+| **Testes do front sem navegador**: os módulos rodam no `jsdom` (DOM simulado) com `fetch` falso, e um teste carrega o `index.html` com o `app.js` e percorre as telas dos dois papéis; as contas de prazo e formatação ficam em `formatar.js`, puras | testa de verdade os quatro estados de tela, o token no cabeçalho, o tratamento de 401 e a proteção contra XSS, rodando em segundos e com `npm test` | o fluxo completo na tela (cliques e formulários) foi conferido à mão no navegador; um teste de ponta a ponta exigiria uma ferramenta como o Playwright. O `publico/package.json` (`"type": "module"`) existe só para o Node reconhecer os módulos do front |
 | **Front em HTML, CSS e JS puros (módulos)**, sem framework | o foco é a integração com a API e os quatro estados de tela, com poucas dependências | um framework ajudaria em telas mais complexas |
 | **CSP `default-src 'self'`** e nenhum estilo ou script inline | bloqueia scripts injetados e força o código a ficar em arquivos | |
 | **Paginação no servidor** (`LIMIT`/`OFFSET`), com ordem estável (data e `id`) e total na resposta | listas grandes não travam a tela nem a rede, e as páginas nunca repetem nem perdem registros; limite máximo de 50 impede pedir tudo de uma vez | `OFFSET` fica lento com milhões de linhas (a alternativa seria paginar por cursor); se o dado muda entre duas páginas, um item pode "pular" de página |
@@ -180,4 +199,4 @@ Projeto individual.
 
 | Pessoa | Áreas |
 |---|---|
-| **Arisio Soares Andrade Filho** | Todo o projeto: modelagem do banco (`schema.sql`) e dados de demonstração (`seed.js`); organização em camadas; autenticação com bcrypt e JWT, papéis (401/403) e erros centralizados; API de ocorrências (criar, listar, detalhe, histórico, editar, remover e mudar status em transação), de categorias e de relatórios com agregação; front end completo (login, formulário, painel do agente, detalhe com linha do tempo, relatórios, categorias, agentes, paginação, layout responsivo); limite de tentativas de login; 101 testes automatizados (API e front); documentação (README e roteiro de `curl`) |
+| **Arisio Soares Andrade Filho** | Todo o projeto: modelagem do banco (`schema.sql`) e dados de demonstração (`seed.js`); organização em camadas; autenticação com bcrypt e JWT, papéis (401/403) e erros centralizados; API de ocorrências (criar, listar, detalhe, histórico, editar, remover e mudar status em transação), de categorias e de relatórios com agregação; front end completo (login, formulário, painel do agente, detalhe com linha do tempo, relatórios, categorias, agentes, paginação, layout responsivo); limite de tentativas de login; 106 testes automatizados (API e front); documentação (README e roteiro de `curl`) |

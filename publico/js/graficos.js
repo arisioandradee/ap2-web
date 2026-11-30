@@ -67,8 +67,8 @@ export function rosca(fatias, { centro = 'ocorrências' } = {}) {
 
 // ---------------------------------------------------------------- linhas (por dia)
 // serie: [{ dia: 'YYYY-MM-DD', criadas, resolvidas }]
-export function linhas(serie) {
-  const L = 640, A = 240;
+export function linhas(serie, { largura = 640 } = {}) {
+  const L = largura, A = 210;
   const m = { e: 34, d: 12, t: 12, b: 28 };
   const w = L - m.e - m.d;
   const h = A - m.t - m.b;
@@ -91,7 +91,7 @@ export function linhas(serie) {
       { class: 'eixo', x: m.e - 6, y: yy + 4, 'text-anchor': 'end' }));
   }
   // rotulos do eixo X: no maximo 6, para nao amontoar
-  const passo = Math.max(1, Math.ceil(serie.length / 6));
+  const passo = Math.max(1, Math.ceil(serie.length / Math.max(4, Math.floor(L / 100))));
   serie.forEach((p, i) => {
     if (i % passo !== 0 && i !== serie.length - 1) return;
     const [, mes, dia] = p.dia.split('-');
@@ -110,7 +110,7 @@ export function linhas(serie) {
   serie.forEach((p, i) => {
     for (const campo of ['criadas', 'resolvidas']) {
       if (!p[campo]) continue;
-      const ponto = svg('circle', { class: `ponto ${campo}`, cx: x(i), cy: y(p[campo]), r: 3.5 });
+      const ponto = svg('circle', { class: `ponto ${campo}`, cx: x(i), cy: y(p[campo]), r: 2.8 });
       const t = svg('title');
       t.textContent = `${p.dia.split('-').reverse().join('/')}: ${p[campo]} ${campo === 'criadas' ? 'criada(s)' : 'resolvida(s)'}`;
       ponto.append(t);
@@ -122,8 +122,9 @@ export function linhas(serie) {
 
 // ---------------------------------------------------------------- barras horizontais
 // itens: [{ rotulo, valor, classe? }]
-export function barras(itens, { unidade = '' } = {}) {
-  const linhaA = 34, mL = 118, mR = 34, L = 400;
+export function barras(itens, { unidade = '', largura = 400 } = {}) {
+  const L = largura, linhaA = 28, mR = 34;
+  const mL = L >= 500 ? 150 : 118;
   const maximo = escalaMaxima(Math.max(1, ...itens.map((i) => i.valor)));
   const A = Math.max(linhaA, itens.length * linhaA);
   const s = raiz(L, A, `Gráfico de barras: ${itens.map((i) => `${i.rotulo} ${i.valor}${unidade}`).join(', ')}.`, 'barras');
@@ -131,12 +132,12 @@ export function barras(itens, { unidade = '' } = {}) {
     const y = i * linhaA;
     const comp = ((L - mL - mR) * it.valor) / maximo;
     s.append(texto(it.rotulo.length > 18 ? `${it.rotulo.slice(0, 17)}…` : it.rotulo,
-      { class: 'barra-rotulo', x: mL - 10, y: y + 21, 'text-anchor': 'end' }));
-    s.append(svg('rect', { class: 'barra-fundo', x: mL, y: y + 8, width: L - mL - mR, height: 16, rx: 8 }));
+      { class: 'barra-rotulo', x: mL - 10, y: y + 18, 'text-anchor': 'end' }));
+    s.append(svg('rect', { class: 'barra-fundo', x: mL, y: y + 10, width: L - mL - mR, height: 8, rx: 4 }));
     if (it.valor > 0) {
-      s.append(svg('rect', { class: `barra ${it.classe ?? ''}`.trim(), x: mL, y: y + 8, width: Math.max(comp, 8), height: 16, rx: 8 }));
+      s.append(svg('rect', { class: `barra ${it.classe ?? ''}`.trim(), x: mL, y: y + 10, width: Math.max(comp, 8), height: 8, rx: 4 }));
     }
-    s.append(texto(`${it.valor}${unidade}`, { class: 'barra-valor', x: mL + Math.max(comp, 8) + 8, y: y + 21 }));
+    s.append(texto(`${it.valor}${unidade}`, { class: 'barra-valor', x: mL + Math.max(comp, 8) + 8, y: y + 18 }));
   });
   return s;
 }

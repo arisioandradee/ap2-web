@@ -1,7 +1,7 @@
 {
   "name": "zela",
-  "version": "1.0.0",
-  "description": "Zela: ocorrencias de bairro entre moradores e prefeitura (projeto final - Web)",
+  "version": "1.3.0",
+  "description": "Zela: ocorrências de bairro entre moradores e prefeitura (projeto final de Desenvolvimento Web)",
   "main": "app.js",
   "scripts": {
     "start": "node app.js",
@@ -23,5 +23,8 @@
   "private": true,
   "devDependencies": {
     "jsdom": "^31.0.1"
+  },
+  "engines": {
+    "node": ">=22"
   }
 }
