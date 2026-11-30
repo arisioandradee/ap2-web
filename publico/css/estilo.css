@@ -7,11 +7,11 @@
   --cor-primaria: #0f766e;
   --cor-primaria-escura: #115e59;
   --cor-primaria-clara: #e5f3f0;
-  --cor-fundo: #f2f6f5;
+  --cor-fundo: #f8faf9;
   --cor-superficie: #ffffff;
   --cor-texto: #12312c;
   --cor-suave: #5a6f69;
-  --cor-borda: #d9e3e0;
+  --cor-borda: #e7edeb;
   --cor-borda-forte: #b9c9c4;
   --cor-erro: #b42a30;
   --cor-ok: #15803d;
@@ -23,15 +23,17 @@
   --st-rejeitada: #dc2626;
 
   --raio: 14px;
-  --sombra: 0 1px 2px rgba(16, 36, 31, .05), 0 8px 22px -14px rgba(16, 36, 31, .22);
+  --sombra: 0 1px 2px rgba(16, 36, 31, .03);
 }
 
+html { font-size: 15px; }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 
 body {
   margin: 0;
-  font-family: system-ui, "Segoe UI", Roboto, sans-serif;
+  font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
   line-height: 1.45;
   background: var(--cor-fundo);
   color: var(--cor-texto);
@@ -47,12 +49,29 @@ body {
 .somente-leitor { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 main:focus { outline: none; }
 
-main { max-width: 1120px; margin: 26px auto; padding: 0 24px; }
+main { margin: 0; padding: 26px 32px 40px; }
+
+/* ---------------------------------------------------------------- barra de rolagem (fina, na cor do sistema) */
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { border: 3px solid transparent; border-radius: 999px; background: #c3d3ce; background-clip: padding-box; }
+::-webkit-scrollbar-thumb:hover { background-color: #8fada5; }
+::-webkit-scrollbar-button, ::-webkit-scrollbar-corner { display: none; }
+/* Firefox nao entende os seletores acima */
+@supports not selector(::-webkit-scrollbar) {
+  * { scrollbar-width: thin; scrollbar-color: #c3d3ce transparent; }
+}
+
+/* ---------------------------------------------------------------- colunas em telas largas */
+@media (min-width: 1280px) {
+  .colunas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 18px; align-items: start; }
+  .colunas.formulario-lista { grid-template-columns: 380px minmax(0, 1fr); }
+}
 
 /* ---------------------------------------------------------------- cabecalho de pagina */
 .pagina-topo { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: 14px; margin-bottom: 22px; }
-.pagina-topo h1 { margin: 0; font-size: 1.55rem; font-weight: 800; letter-spacing: -.02em; }
-.pagina-topo p { margin: 4px 0 0; font-size: .92rem; color: var(--cor-suave); }
+.pagina-topo h1 { margin: 0; font-size: 1.3rem; font-weight: 500; letter-spacing: -.015em; }
+.pagina-topo p { margin: 2px 0 0; font-size: .86rem; color: var(--cor-suave); }
 
 /* ---------------------------------------------------------------- cartoes */
 .cartao {
@@ -60,15 +79,16 @@ main { max-width: 1120px; margin: 26px auto; padding: 0 24px; }
   background: var(--cor-superficie); box-shadow: var(--sombra);
 }
 .cartao.estreito { max-width: 420px; margin: 40px auto; }
-h2 { margin: 0 0 14px; font-size: 1.02rem; font-weight: 700; letter-spacing: -.01em; }
-h3 { margin: 22px 0 10px; font-size: .95rem; font-weight: 700; }
+strong, b { font-weight: 600; }
+h2 { margin: 0 0 14px; font-size: .95rem; font-weight: 500; letter-spacing: -.01em; }
+h3 { margin: 22px 0 10px; font-size: .92rem; font-weight: 600; }
 .cartao-cabecalho { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
 .cartao-cabecalho h2 { margin: 0; }
 .pequeno { font-size: .84rem; color: var(--cor-suave); }
-.cartao-sub { margin: 2px 0 0; font-size: .82rem; color: var(--cor-suave); }
+.cartao-sub { margin: 2px 0 0; font-size: .78rem; color: var(--cor-suave); }
 
 /* ---------------------------------------------------------------- formularios */
-label { display: flex; flex-direction: column; gap: 5px; margin-bottom: 14px; font-size: .82rem; font-weight: 600; color: #3b564f; }
+label { display: flex; flex-direction: column; gap: 5px; margin-bottom: 14px; font-size: .82rem; font-weight: 500; color: #51655f; }
 input, select, textarea {
   padding: 9px 11px; border: 1px solid var(--cor-borda-forte); border-radius: 9px;
   font: inherit; font-size: .92rem; font-weight: 400; background: #fff; color: var(--cor-texto);
@@ -85,12 +105,11 @@ textarea { resize: vertical; }
 button {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
   padding: 9px 16px; border: 1px solid transparent; border-radius: 9px;
-  font: inherit; font-size: .9rem; font-weight: 600; line-height: 1.2; color: #fff; cursor: pointer;
-  background: linear-gradient(180deg, #14938a, #0f766e);
-  box-shadow: 0 1px 2px rgba(15, 118, 110, .3), inset 0 1px 0 rgba(255, 255, 255, .16);
+  font: inherit; font-size: .88rem; font-weight: 500; line-height: 1.2; color: #fff; cursor: pointer;
+  background: var(--cor-primaria);
   transition: background .15s, border-color .15s, box-shadow .15s, transform .06s;
 }
-button:hover { background: linear-gradient(180deg, #17a094, #0f8076); }
+button:hover { background: var(--cor-primaria-escura); }
 button:active { transform: translateY(1px); }
 button:disabled { opacity: .55; cursor: not-allowed; transform: none; }
 button .ic { flex: none; }
@@ -110,7 +129,7 @@ button.perigo:hover { background: #fbe0e0; border-color: #e8a5a5; }
 
 /* ---------------------------------------------------------------- mensagens */
 .erro { margin: 10px 0 0; color: var(--cor-erro); font-size: .88rem; }
-.sucesso { margin: 10px 0 0; color: var(--cor-ok); font-size: .88rem; font-weight: 600; }
+.sucesso { margin: 10px 0 0; color: var(--cor-ok); font-size: .88rem; font-weight: 500; }
 .aviso { padding: 10px 14px; border: 1px solid #e6cf7a; border-radius: 10px; background: #fff3cd; }
 
 /* ---------------------------------------------------------------- os quatro estados de tela */
@@ -145,13 +164,13 @@ button.perigo:hover { background: #fbe0e0; border-color: #e8a5a5; }
 .linha:last-child { border-bottom: 0; }
 .linha:hover { background: #f7faf9; }
 .rel-info { flex: 1 1 220px; min-width: 0; }
-.link-titulo { padding: 0; border: 0; background: none; box-shadow: none; color: var(--cor-primaria); font-size: 1rem; font-weight: 700; text-align: left; }
+.link-titulo { padding: 0; border: 0; background: none; box-shadow: none; color: var(--cor-primaria); font-size: .96rem; font-weight: 600; text-align: left; }
 .link-titulo:hover { background: none; text-decoration: underline; }
 
 /* ---------------------------------------------------------------- selos de status (com ponto) */
 .selo {
   display: inline-flex; align-items: center; gap: 6px; padding: 3px 11px 3px 9px; border-radius: 999px;
-  background: #e3ecea; font-size: .76rem; font-weight: 700; white-space: nowrap;
+  background: #e3ecea; font-size: .75rem; font-weight: 500; white-space: nowrap;
 }
 .selo::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
 .selo.aberta { background: #dbeafe; color: #1d4ed8; }
@@ -183,10 +202,26 @@ button.perigo:hover { background: #fbe0e0; border-color: #e8a5a5; }
 /* ---------------------------------------------------------------- paginacao */
 .paginacao { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-top: 16px; padding-top: 14px; border-top: 1px solid #edf2f0; }
 
+/* ---------------------------------------------------------------- cartao no meio da tela (dialog) */
+.modal {
+  width: min(560px, calc(100vw - 24px)); max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px);
+  padding: 0; border: 0; border-radius: 16px; background: #fff; color: var(--cor-texto);
+  box-shadow: 0 30px 70px -24px rgba(8, 30, 27, .45);
+}
+.modal::backdrop { background: rgba(8, 30, 27, .45); }
+.modal-caixa { padding: 22px; }
+.modal-topo { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
+.modal-topo h2 { margin: 0; font-size: 1.15rem; }
+.modal-topo p { margin: 4px 0 0; font-size: .86rem; color: var(--cor-suave); }
+.modal-topo button { border: 0; box-shadow: none; background: none; color: var(--cor-suave); }
+.modal-topo button:hover { background: #f4f7f6; }
+.modal form .acoes { justify-content: flex-end; }
+body:has(.modal[open]) { overflow: hidden; }
+
 /* ---------------------------------------------------------------- celular */
 @media (max-width: 640px) {
-  main { margin: 16px auto; padding: 0 14px; }
-  .pagina-topo h1 { font-size: 1.3rem; }
+  main { padding: 16px 14px 28px; }
+  .pagina-topo h1 { font-size: 1.2rem; }
   .cartao { padding: 16px; }
   .cartao.estreito { margin: 16px auto; }
   .linha { margin: 0 -8px; padding: 14px 8px; }

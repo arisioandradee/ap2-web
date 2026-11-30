@@ -8,6 +8,9 @@ export const ROTULO_STATUS = {
   rejeitada: 'Rejeitada',
 };
 
+// Ordem em que os status aparecem nos graficos e legendas.
+export const CLASSES_STATUS = ['aberta', 'em_analise', 'resolvida', 'rejeitada'];
+
 export const ROTULO_PAPEL = {
   morador: 'Morador',
   agente: 'Agente da prefeitura',
