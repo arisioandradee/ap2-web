@@ -1,7 +1,7 @@
 // Testes de integracao: sobem o app de verdade (banco em memoria) e usam fetch.
 // Rodar: npm test
 process.env.DB_FILE = ':memory:';
-process.env.JWT_SECRET = 'segredo-so-para-testes';
+process.env.JWT_SECRET = require('node:crypto').randomBytes(32).toString('hex'); // descartavel, gerado a cada execucao
 
 const test = require('node:test');
 const assert = require('node:assert');
