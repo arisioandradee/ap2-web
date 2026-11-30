@@ -123,6 +123,7 @@ function abrirPainelStatus(painel, ocorrencia, novoStatus, rotulo) {
   } }, 'Cancelar');
 
   confirmar.addEventListener('click', async () => {
+    // Protecao contra clique duplo.
     confirmar.disabled = true;
     try {
       await api(`/ocorrencias/${ocorrencia.id}/status`, {

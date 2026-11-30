@@ -1,3 +1,5 @@
+// Camada de dados: abre o banco SQLite e garante o esquema (schema.sql).
+
 const fs = require('fs');
 const path = require('path');
 const Database = require('better-sqlite3');

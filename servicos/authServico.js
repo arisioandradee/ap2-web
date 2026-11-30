@@ -1,3 +1,6 @@
+// Camada de servico: cadastro, login e tokens.
+// Valida a entrada, guarda a senha somente em hash (bcrypt) e emite o JWT.
+
 const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
 const usuarios = require('../dados/usuariosDados');
@@ -11,14 +14,31 @@ const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 // login demorar o mesmo tempo e nao revelar se o e-mail esta cadastrado.
 const HASH_FALSO = bcrypt.hashSync('senha-falsa-para-tempo-constante', CUSTO_HASH);
 
+/**
+ * Le o segredo de assinatura do JWT do ambiente.
+ * SEGURANCA: o segredo fica no .env, fora do codigo e do Git.
+ *
+ * @returns {string} o valor de JWT_SECRET
+ * @throws {Error} se a variavel nao estiver definida
+ */
 function segredo() {
   if (!process.env.JWT_SECRET) throw new Error('JWT_SECRET nao definido (veja .env.example)');
   return process.env.JWT_SECRET;
 }
 
-// Validacao e criacao compartilhadas. O PAPEL e decidido por quem chama (nunca vem do corpo).
+/**
+ * Valida os dados e cria um usuario. Usada pelo autocadastro e pelo cadastro de agentes.
+ *
+ * SEGURANCA: o papel e decidido por quem chama, nunca lido do corpo da requisicao.
+ *
+ * @param {{nome: string, email: string, senha: string}} dados corpo recebido
+ * @param {'morador'|'agente'} papel papel definido pelo servidor
+ * @returns {Promise<{id: number, nome: string, email: string, papel: string}>} o usuario criado, sem a senha
+ * @throws {ErroApp} 400 se algum campo for invalido; 409 se o e-mail ja estiver cadastrado
+ */
 async function criarUsuario({ nome, email, senha } = {}, papel) {
   const erros = [];
+  // Validacao no servidor: tipo, formato e faixa de cada campo.
   if (typeof nome !== 'string' || nome.trim().length < 2 || nome.trim().length > 100)
     erros.push('nome deve ter de 2 a 100 caracteres');
   if (typeof email !== 'string' || !EMAIL_REGEX.test(email.trim()))
@@ -30,6 +50,7 @@ async function criarUsuario({ nome, email, senha } = {}, papel) {
   const emailNormalizado = email.trim().toLowerCase();
   if (usuarios.buscarPorEmail(emailNormalizado)) throw new ErroApp(409, 'E-mail já cadastrado');
 
+  // SEGURANCA: so o hash com sal (bcrypt) vai para o banco; a senha em texto nunca e gravada.
   const senhaHash = await bcrypt.hash(senha, CUSTO_HASH);
   try {
     const id = usuarios.inserir({ nome: nome.trim(), email: emailNormalizado, senhaHash, papel });
@@ -40,20 +61,45 @@ async function criarUsuario({ nome, email, senha } = {}, papel) {
   }
 }
 
-// Autocadastro publico: sempre "morador", mesmo que o corpo envie outro papel.
+/**
+ * Autocadastro publico.
+ * REGRA R1: sempre cria um "morador", mesmo que o corpo envie outro papel.
+ *
+ * @param {{nome: string, email: string, senha: string}} dados corpo recebido
+ * @returns {Promise<object>} o morador criado
+ * @throws {ErroApp} 400 campos invalidos; 409 e-mail ja cadastrado
+ */
 const cadastrar = (dados) => criarUsuario(dados, 'morador');
 
-// Rota exclusiva de agente (exigirPapel): so um agente ja logado cria outro agente.
+/**
+ * Cria outro agente da prefeitura. A rota so deixa um agente logado chegar aqui.
+ *
+ * @param {{nome: string, email: string, senha: string}} dados corpo recebido
+ * @returns {Promise<object>} o agente criado
+ * @throws {ErroApp} 400 campos invalidos; 409 e-mail ja cadastrado
+ */
 const cadastrarAgente = (dados) => criarUsuario(dados, 'agente');
 
-// Lista de agentes para a tela de gestao (nunca inclui o hash da senha).
+/**
+ * Lista os agentes para a tela de gestao.
+ *
+ * @returns {Array<{id: number, nome: string, email: string, criado_em: string}>} nunca inclui o hash da senha
+ */
 const listarAgentes = () => usuarios.listarPorPapel('agente');
 
+/**
+ * Confere as credenciais e emite o token.
+ *
+ * @param {{email: string, senha: string}} credenciais corpo recebido
+ * @returns {Promise<{token: string, usuario: object}>} JWT (1 hora) e os dados publicos do usuario
+ * @throws {ErroApp} 400 se faltar e-mail ou senha; 401 se as credenciais nao conferirem
+ */
 async function login({ email, senha }) {
   if (typeof email !== 'string' || typeof senha !== 'string')
     throw new ErroApp(400, 'Informe e-mail e senha');
 
   const usuario = usuarios.buscarPorEmail(email.trim().toLowerCase());
+  // SEGURANCA: sem usuario, compara com um hash falso; o tempo de resposta fica igual.
   const ok = await bcrypt.compare(senha, usuario ? usuario.senha_hash : HASH_FALSO);
   // Mensagem unica: nao diz se foi o e-mail ou a senha que errou.
   if (!usuario || !ok) throw new ErroApp(401, 'Credenciais inválidas');
@@ -69,6 +115,14 @@ async function login({ email, senha }) {
   };
 }
 
+/**
+ * Valida a assinatura e a validade de um JWT.
+ * SEGURANCA: o algoritmo aceito e fixado (HS256), para um token nao escolher como sera verificado.
+ *
+ * @param {string} token JWT recebido no cabecalho Authorization
+ * @returns {{sub: number, papel: string, iat: number, exp: number}} conteudo do token
+ * @throws {Error} se o token for invalido, adulterado ou expirado
+ */
 function verificarToken(token) {
   return jwt.verify(token, segredo(), { algorithms: ['HS256'] });
 }

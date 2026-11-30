@@ -1,3 +1,5 @@
+// Camada de middleware: limite de tentativas de login.
+
 const { ErroApp } = require('../servicos/erros');
 
 // Limite de tentativas de login (protege contra adivinhacao de senha).

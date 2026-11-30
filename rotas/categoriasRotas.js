@@ -1,3 +1,6 @@
+// Camada de rotas (HTTP): recurso /categorias.
+// Todos os logados consultam; so o agente cria, altera e remove.
+
 const express = require('express');
 const servico = require('../servicos/categoriasServico');
 const { autenticar, exigirPapel } = require('../middlewares/autenticar');
@@ -6,6 +9,7 @@ const { ErroApp } = require('../servicos/erros');
 const router = express.Router();
 router.use(autenticar); // TODAS as rotas deste recurso exigem login
 
+// Validacao da URL: o id precisa ser um inteiro positivo antes de chegar ao servico (400).
 function lerId(req) {
   const id = Number(req.params.id);
   if (!Number.isInteger(id) || id <= 0) throw new ErroApp(400, 'id inválido');

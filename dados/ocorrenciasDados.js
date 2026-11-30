@@ -1,6 +1,8 @@
-const db = require('./conexao');
+// Camada de dados: SQL das ocorrencias e do historico (JOIN, agregacoes e transacoes).
+// SEGURANCA: nenhum valor e concatenado no SQL. Onde ha ${...}, o que entra e um pedaco de texto FIXO
+// escrito neste arquivo (SELECT base ou condicao com "?"); os valores vao sempre em separado.
 
-// Camada de dados: SOMENTE SQL parametrizado (nunca concatenar valores).
+const db = require('./conexao');
 
 // SELECT base com JOIN (ocorrencia + autor + categoria).
 const SELECT_BASE = `
@@ -12,11 +14,23 @@ const SELECT_BASE = `
     JOIN usuarios u   ON u.id = o.autor_id
     JOIN categorias c ON c.id = o.categoria_id`;
 
+/**
+ * Uma ocorrencia com o nome do autor e os dados da categoria (JOIN).
+ *
+ * @param {number} id
+ * @returns {object|undefined} a ocorrencia, se existir
+ */
 function buscarPorId(id) {
   return db.prepare(`${SELECT_BASE} WHERE o.id = ?`).get(id);
 }
 
-// Filtros opcionais. Os FRAGMENTOS de SQL sao fixos; so os VALORES vao em "?".
+/**
+ * Monta o WHERE dos filtros opcionais.
+ * SEGURANCA: os pedacos de SQL sao fixos; o que vem do usuario vai apenas para a lista de valores ("?").
+ *
+ * @param {{autorId?: number, status?: string, bairro?: string}} filtros
+ * @returns {{where: string, valores: Array}} clausula e valores na mesma ordem
+ */
 function montarFiltro({ autorId, status, bairro }) {
   const condicoes = [];
   const valores = [];
@@ -26,7 +40,12 @@ function montarFiltro({ autorId, status, bairro }) {
   return { where: condicoes.length ? `WHERE ${condicoes.join(' AND ')}` : '', valores };
 }
 
-// Uma PAGINA da listagem. A ordem e estavel (data e id) para as paginas nao se repetirem.
+/**
+ * Uma pagina da listagem. A ordem e estavel (data e id) para as paginas nao se repetirem.
+ *
+ * @param {{limite: number, deslocamento: number, autorId?: number, status?: string, bairro?: string}} opcoes
+ * @returns {object[]} ocorrencias da pagina
+ */
 function listar({ limite, deslocamento, ...filtros }) {
   const { where, valores } = montarFiltro(filtros);
   return db
@@ -34,12 +53,20 @@ function listar({ limite, deslocamento, ...filtros }) {
     .all(...valores, limite, deslocamento);
 }
 
-// Total de registros com o mesmo filtro (para calcular quantas paginas existem).
+/**
+ * @param {{autorId?: number, status?: string, bairro?: string}} filtros os mesmos da listagem
+ * @returns {number} total de registros, para calcular as paginas
+ */
 function contar(filtros) {
   const { where, valores } = montarFiltro(filtros);
   return db.prepare(`SELECT COUNT(*) AS total FROM ocorrencias o ${where}`).get(...valores).total;
 }
 
+/**
+ * @param {{autorId: number, categoriaId: number, titulo: string, descricao: string, bairro: string, endereco: string}} dados
+ * @returns {number} id criado
+ * @throws {SqliteError} SQLITE_CONSTRAINT_UNIQUE se violar o indice de ocorrencia ativa duplicada
+ */
 function inserir({ autorId, categoriaId, titulo, descricao, bairro, endereco }) {
   const r = db
     .prepare(
@@ -50,8 +77,15 @@ function inserir({ autorId, categoriaId, titulo, descricao, bairro, endereco }) 
   return Number(r.lastInsertRowid);
 }
 
-// Ja existe ocorrencia ATIVA (aberta ou em analise) do mesmo autor, na mesma categoria e endereco?
-// "ignorarId" permite ignorar a propria ocorrencia ao editar (ids comecam em 1).
+/**
+ * Procura ocorrencia ATIVA (aberta ou em analise) do mesmo autor, categoria e endereco.
+ *
+ * @param {number} autorId
+ * @param {number} categoriaId
+ * @param {string} endereco endereco ja normalizado
+ * @param {number} [ignorarId=0] ocorrencia a ignorar ao editar (os ids comecam em 1)
+ * @returns {boolean} true se ja existir
+ */
 function existeAtivaDuplicada(autorId, categoriaId, endereco, ignorarId = 0) {
   return !!db
     .prepare(
@@ -62,6 +96,12 @@ function existeAtivaDuplicada(autorId, categoriaId, endereco, ignorarId = 0) {
     .get(autorId, categoriaId, endereco, ignorarId);
 }
 
+/**
+ * @param {number} id
+ * @param {{categoriaId: number, titulo: string, descricao: string, bairro: string, endereco: string}} dados
+ * @returns {void}
+ * @throws {SqliteError} SQLITE_CONSTRAINT_UNIQUE se virar uma duplicata ativa
+ */
 function atualizar(id, { categoriaId, titulo, descricao, bairro, endereco }) {
   db.prepare(
     `UPDATE ocorrencias
@@ -70,16 +110,26 @@ function atualizar(id, { categoriaId, titulo, descricao, bairro, endereco }) {
   ).run(categoriaId, titulo, descricao, bairro, endereco, id);
 }
 
-// Remove a ocorrencia e o historico dela juntos (ou nada).
+/**
+ * Apaga o historico e a ocorrencia na mesma transacao: ou os dois, ou nenhum.
+ *
+ * @param {number} id
+ * @returns {void}
+ */
 const remover = db.transaction((id) => {
   db.prepare('DELETE FROM atualizacoes WHERE ocorrencia_id = ?').run(id);
   db.prepare('DELETE FROM ocorrencias WHERE id = ?').run(id);
 });
 
-// Muda o status e grava o historico na MESMA transacao: ou tudo, ou nada.
-// O "AND status = ?" garante que ninguem alterou a ocorrencia entre a checagem do
-// servico e a gravacao; se alterou, nada e gravado e a funcao devolve false.
-// "finalizada" (resolvida/rejeitada) preenche resolvido_em.
+/**
+ * REGRA R7: muda o status e grava o historico na MESMA transacao.
+ * O "AND status = ?" existe para o caso de duas pessoas mudarem ao mesmo tempo: se o status ja nao
+ * for o que o servico conferiu, nada e gravado.
+ *
+ * @param {{id: number, agenteId: number, statusAnterior: string, statusNovo: string, comentario: string|null, finalizada: boolean}} mudanca
+ * "finalizada" (resolvida ou rejeitada) preenche resolvido_em
+ * @returns {boolean} false se a ocorrencia mudou no meio do caminho
+ */
 const mudarStatusComHistorico = db.transaction(
   ({ id, agenteId, statusAnterior, statusNovo, comentario, finalizada }) => {
     const r = db
@@ -100,7 +150,12 @@ const mudarStatusComHistorico = db.transaction(
   }
 );
 
-// Historico de mudancas de status de uma ocorrencia (JOIN com o agente que mudou).
+/**
+ * Historico de uma ocorrencia, com o nome do agente de cada mudanca (JOIN).
+ *
+ * @param {number} ocorrenciaId
+ * @returns {object[]} mudancas em ordem de criacao
+ */
 function historico(ocorrenciaId) {
   return db
     .prepare(
@@ -114,7 +169,11 @@ function historico(ocorrenciaId) {
     .all(ocorrenciaId);
 }
 
-// AGREGACAO 1: ocorrencias por bairro, com a contagem em cada status.
+/**
+ * AGREGACAO: ocorrencias por bairro, com a contagem em cada status (GROUP BY + SUM).
+ *
+ * @returns {object[]} bairros do que tem mais para o que tem menos
+ */
 function relatorioPorBairro() {
   return db
     .prepare(
@@ -131,9 +190,13 @@ function relatorioPorBairro() {
     .all();
 }
 
-// AGREGACAO 2: tempo medio de resolucao por categoria, comparado ao prazo da categoria.
-// LEFT JOIN: categoria sem nenhuma ocorrencia resolvida continua aparecendo (resolvidas = 0).
-// em_atraso: ocorrencias ainda ativas que ja passaram do prazo da categoria.
+/**
+ * AGREGACAO: tempo medio de resolucao por categoria, comparado ao prazo.
+ * LEFT JOIN para a categoria sem nenhuma resolvida continuar aparecendo (resolvidas = 0).
+ * "em_atraso" conta as ainda ativas que passaram do prazo.
+ *
+ * @returns {object[]} uma linha por categoria
+ */
 function relatorioTempoMedio() {
   return db
     .prepare(
@@ -158,7 +221,12 @@ function relatorioTempoMedio() {
 // Todas aceitam { autorId }: com autorId (morador) so contam as dele; sem, contam tudo (agente).
 // Os fragmentos de SQL sao fixos; so os VALORES vao em "?".
 
-// Cartoes e rosca: contagem por status, ocorrencias em atraso, tempo medio e total por categoria.
+/**
+ * Contagem por status, ocorrencias em atraso, tempo medio e total por categoria.
+ *
+ * @param {{autorId?: number}} opcoes com autorId (morador) conta so as dele
+ * @returns {{porStatus: object[], emAtraso: number, tempoMedioDias: number|null, porCategoria: object[]}}
+ */
 function resumo({ autorId } = {}) {
   const valores = autorId ? [autorId] : [];
   const e = autorId ? ' AND o.autor_id = ?' : '';           // acrescenta ao WHERE que ja existe
@@ -198,7 +266,12 @@ function resumo({ autorId } = {}) {
   return { porStatus, emAtraso, tempoMedioDias, porCategoria };
 }
 
-// Linha do tempo: quantas ocorrencias foram criadas e quantas resolvidas em cada dia (datas em UTC).
+/**
+ * Quantas ocorrencias foram criadas e quantas resolvidas em cada dia (datas em UTC).
+ *
+ * @param {{autorId?: number, desde: string}} opcoes "desde" no formato AAAA-MM-DD
+ * @returns {{criadas: object[], resolvidas: object[]}} somente os dias com movimento
+ */
 function serieDiaria({ autorId, desde } = {}) {
   const e = autorId ? ' AND o.autor_id = ?' : '';
   const criadas = db

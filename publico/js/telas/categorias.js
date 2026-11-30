@@ -66,6 +66,7 @@ $('form-categoria').addEventListener('submit', async (ev) => {
   const f = new FormData(ev.target);
   const editando = editandoCategoriaId !== null;
   const botao = $('btn-enviar-categoria');
+  // Protecao contra clique duplo: desabilita ate a resposta (o finally reabilita).
   botao.disabled = true;
   try {
     await api(editando ? `/categorias/${editandoCategoriaId}` : '/categorias', {

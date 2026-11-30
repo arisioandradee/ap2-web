@@ -96,6 +96,7 @@ $('form-ocorrencia').addEventListener('submit', async (ev) => {
   const f = new FormData(ev.target);
   const botao = $('btn-enviar-ocorrencia');
   const editando = editandoId !== null;
+  // Protecao contra clique duplo: desabilita ate a resposta (o finally reabilita).
   botao.disabled = true;
   try {
     await api(editando ? `/ocorrencias/${editandoId}` : '/ocorrencias', {
