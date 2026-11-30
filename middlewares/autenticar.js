@@ -1,3 +1,5 @@
+// Camada de middleware: autenticacao (quem e) e autorizacao por papel (o que pode).
+
 const { verificarToken } = require('../servicos/authServico');
 const { ErroApp } = require('../servicos/erros');
 
@@ -6,6 +8,7 @@ function autenticar(req, _res, next) {
   const [tipo, token] = (req.headers.authorization || '').split(' ');
   if (tipo !== 'Bearer' || !token) return next(new ErroApp(401, 'Autenticação necessária'));
   try {
+    // SEGURANCA: a identidade e o papel saem do token com assinatura verificada, nunca do corpo ou da URL.
     req.user = verificarToken(token); // { sub, papel, iat, exp }
     next();
   } catch {

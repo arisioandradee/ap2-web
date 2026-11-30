@@ -1,3 +1,5 @@
+// Script de demonstracao com mais volume (npm run seed:demo), para os graficos.
+
 require('dotenv').config();
 const bcrypt = require('bcrypt');
 const db = require('./dados/conexao');

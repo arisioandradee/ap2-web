@@ -22,6 +22,7 @@ $('form-agente').addEventListener('submit', async (ev) => {
   ev.preventDefault();
   const f = new FormData(ev.target);
   const botao = $('btn-enviar-agente');
+  // Protecao contra clique duplo: desabilita ate a resposta (o finally reabilita).
   botao.disabled = true;
   try {
     const criado = await api('/agentes', {

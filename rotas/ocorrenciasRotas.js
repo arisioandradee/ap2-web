@@ -1,3 +1,6 @@
+// Camada de rotas (HTTP): recurso /ocorrencias.
+// Confere login e papel, le os parametros e chama o servico. Sem regra e sem SQL.
+
 const express = require('express');
 const servico = require('../servicos/ocorrenciasServico');
 const { autenticar, exigirPapel } = require('../middlewares/autenticar');
@@ -6,6 +9,7 @@ const { ErroApp } = require('../servicos/erros');
 const router = express.Router();
 router.use(autenticar); // TODAS as rotas deste recurso exigem login
 
+// Validacao da URL: o id precisa ser um inteiro positivo antes de chegar ao servico (400).
 function lerId(req) {
   const id = Number(req.params.id);
   if (!Number.isInteger(id) || id <= 0) throw new ErroApp(400, 'id inválido');

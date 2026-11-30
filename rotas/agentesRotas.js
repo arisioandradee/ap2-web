@@ -1,3 +1,5 @@
+// Camada de rotas (HTTP): recurso /agentes.
+
 const express = require('express');
 const auth = require('../servicos/authServico');
 const { autenticar, exigirPapel } = require('../middlewares/autenticar');

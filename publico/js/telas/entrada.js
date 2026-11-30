@@ -77,6 +77,7 @@ $('form-login').addEventListener('submit', async (ev) => {
   ev.preventDefault();
   const f = new FormData(ev.target);
   const botao = ev.target.querySelector('.botao-entrada');
+  // Protecao contra clique duplo: o botao fica desabilitado ate a resposta.
   carregando(botao, true, 'Entrando…');
   try {
     await entrar(f.get('email'), f.get('senha'));
@@ -94,6 +95,7 @@ $('form-cadastro').addEventListener('submit', async (ev) => {
   ev.preventDefault();
   const f = new FormData(ev.target);
   const botao = ev.target.querySelector('.botao-entrada');
+  // Protecao contra clique duplo.
   carregando(botao, true, 'Criando conta…');
   try {
     await api('/auth/cadastro', {

@@ -1,3 +1,6 @@
+// Script de dados de demonstracao (npm run seed): apaga e recria o banco com usuarios,
+// categorias e ocorrencias ficticias. Tambem e usado pelos testes.
+
 require('dotenv').config();
 const bcrypt = require('bcrypt');
 const db = require('./dados/conexao');
