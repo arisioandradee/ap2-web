@@ -1,15 +1,13 @@
 // Visao geral: numeros e graficos (agente ve tudo; morador ve so o que e dele).
 import { api, sessao } from '../api.js';
 import { el, mostrar, estadoCarregando, estadoVazio, estadoErro } from '../ui.js';
-import { icone } from '../icones.js';
 import { rosca, linhas, barras, legenda } from '../graficos.js';
 import { ROTULO_STATUS, CLASSES_STATUS, numeroBR } from '../formatar.js';
 import { $ } from './base.js';
 
 // ---------- visao geral: numeros e graficos (agente ve tudo; morador ve so o que e dele) ----------
-function cartaoKpi(classe, nomeIcone, numero, rotulo) {
-  return el('div', { class: `kpi ${classe}` },
-    el('div', { class: 'kpi-icone' }, icone(nomeIcone, 20)),
+function cartaoKpi(numero, rotulo) {
+  return el('div', { class: 'kpi' },
     el('div', {}, el('strong', { class: 'kpi-numero' }, String(numero)), el('span', { class: 'kpi-rotulo' }, rotulo)));
 }
 
@@ -27,12 +25,12 @@ export function montarVisaoGeral(resumo, serie, agente, larguraTotal = 700) {
   const larguraLinhas = limitar(larguraTotal - 42, 360, 1800);
   const p = resumo.porStatus;
   frag.append(el('div', { class: 'kpis' },
-    cartaoKpi('', 'lista', resumo.total, agente ? 'ocorrências no total' : 'registradas por você'),
-    cartaoKpi('aberta', 'pino', p.aberta, 'abertas'),
-    cartaoKpi('em_analise', 'relogio', p.em_analise, 'em análise'),
-    cartaoKpi('resolvida', 'ok', p.resolvida, 'resolvidas'),
-    cartaoKpi('atraso', 'alerta', resumo.emAtraso, 'em atraso'),
-    cartaoKpi('', 'tendencia', resumo.tempoMedioDias === null ? '—' : numeroBR(resumo.tempoMedioDias), 'dias, tempo médio')));
+    cartaoKpi(resumo.total, agente ? 'ocorrências no total' : 'registradas por você'),
+    cartaoKpi(p.aberta, 'abertas'),
+    cartaoKpi(p.em_analise, 'em análise'),
+    cartaoKpi(p.resolvida, 'resolvidas'),
+    cartaoKpi(resumo.emAtraso, 'em atraso'),
+    cartaoKpi(resumo.tempoMedioDias === null ? '—' : numeroBR(resumo.tempoMedioDias), 'dias, tempo médio')));
 
   const fatias = CLASSES_STATUS.map((c) => ({ rotulo: ROTULO_STATUS[c], valor: p[c], classe: c }));
   const paineis = el('div', { class: 'paineis' });

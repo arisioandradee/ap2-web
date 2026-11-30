@@ -200,7 +200,7 @@
 
       <!-- Detalhe de uma ocorrencia (substitui a lista enquanto aberto) -->
       <div id="bloco-detalhe" class="cartao" hidden>
-        <button type="button" id="btn-voltar" class="secundario pequeno-btn"><span>Voltar para a lista</span></button>
+        <button type="button" id="btn-voltar" class="secundario"><span>Voltar para a lista</span></button>
         <div id="detalhe-conteudo"></div>
         <h3>Histórico</h3>
         <div id="linha-do-tempo" class="lista"></div>
@@ -240,27 +240,12 @@
             <h1>Agentes</h1>
             <p>Quem atende as ocorrências em nome da prefeitura.</p>
           </div>
+          <button type="button" id="btn-novo-agente">Novo agente</button>
         </div>
 
-        <div class="colunas formulario-lista">
-          <div class="cartao">
-            <h2>Novo agente da prefeitura</h2>
-            <form id="form-agente" class="grade">
-              <label>Nome <input name="nome" required minlength="2" maxlength="100" autocomplete="off"></label>
-              <label>E-mail <input name="email" type="email" required autocomplete="off"></label>
-              <label>Senha inicial (8+ caracteres, com letra e número)
-                <input name="senha" type="password" required minlength="8" autocomplete="new-password"></label>
-              <div class="acoes">
-                <button type="submit" id="btn-enviar-agente"><span>Cadastrar agente</span></button>
-              </div>
-            </form>
-            <p class="pequeno">O novo agente entra com este e-mail e esta senha e passa a ver e atender todas as ocorrências. Informe a senha por um canal seguro.</p>
-            <p id="msg-novo-agente" role="alert" hidden></p>
-          </div>
-          <div class="cartao">
-            <h2>Agentes cadastrados</h2>
-            <div id="lista-agentes" class="lista"></div>
-          </div>
+        <div class="cartao">
+          <p id="msg-lista-agentes" role="alert" hidden></p>
+          <div id="lista-agentes" class="lista"></div>
         </div>
       </div>
 
@@ -271,25 +256,12 @@
             <h1>Categorias</h1>
             <p>Os tipos de problema e o prazo de atendimento de cada um.</p>
           </div>
+          <button type="button" id="btn-nova-categoria">Nova categoria</button>
         </div>
 
-        <div class="colunas formulario-lista">
-          <div class="cartao">
-            <h2 id="titulo-form-categoria">Nova categoria</h2>
-            <form id="form-categoria" class="grade">
-              <label>Nome <input name="nome" required minlength="2" maxlength="60" placeholder="Ex.: Calçada quebrada"></label>
-              <label>Prazo de atendimento (dias) <input name="prazoDias" type="number" required min="1" max="365" step="1"></label>
-              <div class="acoes">
-                <button type="submit" id="btn-enviar-categoria"><span>Criar categoria</span></button>
-                <button type="button" id="btn-cancelar-categoria" class="secundario" hidden>Cancelar edição</button>
-              </div>
-            </form>
-            <p id="msg-categoria" role="alert" hidden></p>
-          </div>
-          <div class="cartao">
-            <h2>Categorias cadastradas</h2>
-            <div id="lista-categorias" class="lista"></div>
-          </div>
+        <div class="cartao">
+          <p id="msg-lista-categorias" role="alert" hidden></p>
+          <div id="lista-categorias" class="lista"></div>
         </div>
       </div>
     </section>
@@ -306,7 +278,7 @@
             <h2 id="titulo-form">Nova ocorrência</h2>
             <p>Descreva o problema com detalhes para a prefeitura conseguir atender.</p>
           </div>
-          <button type="button" id="btn-fechar-modal" class="menu-icone" aria-label="Fechar">
+          <button type="button" id="btn-fechar-modal" class="menu-icone" aria-label="Fechar" data-fechar>
             <svg class="ic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
           </button>
         </div>
@@ -321,10 +293,62 @@
                 placeholder="Descreva o problema com detalhes"></textarea></label>
             <div class="acoes larga">
               <button type="submit" id="btn-enviar-ocorrencia"><span>Registrar ocorrência</span></button>
-              <button type="button" id="btn-cancelar-ocorrencia" class="secundario">Cancelar</button>
+              <button type="button" id="btn-cancelar-ocorrencia" class="secundario" data-fechar>Cancelar</button>
             </div>
           </form>
           <p id="msg-ocorrencia" role="alert" hidden></p>
+      </div>
+    </dialog>
+
+    <!-- Categoria (agente): o mesmo cartao cria e edita -->
+    <dialog id="modal-categoria" class="modal" aria-labelledby="titulo-form-categoria">
+      <div class="modal-caixa">
+        <div class="modal-topo">
+          <div>
+            <h2 id="titulo-form-categoria">Nova categoria</h2>
+            <p>O prazo define quando uma ocorrência passa a contar como atrasada.</p>
+          </div>
+          <button type="button" class="menu-icone" aria-label="Fechar" data-fechar>
+            <svg class="ic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+          </button>
+        </div>
+
+          <form id="form-categoria" class="grade">
+            <label class="larga">Nome <input name="nome" required minlength="2" maxlength="60" placeholder="Ex.: Calçada quebrada"></label>
+            <label class="larga">Prazo de atendimento (dias) <input name="prazoDias" type="number" required min="1" max="365" step="1"></label>
+            <div class="acoes larga">
+              <button type="submit" id="btn-enviar-categoria"><span>Criar categoria</span></button>
+              <button type="button" id="btn-cancelar-categoria" class="secundario" data-fechar>Cancelar</button>
+            </div>
+          </form>
+          <p id="msg-categoria" role="alert" hidden></p>
+      </div>
+    </dialog>
+
+    <!-- Novo agente (agente) -->
+    <dialog id="modal-agente" class="modal" aria-labelledby="titulo-form-agente">
+      <div class="modal-caixa">
+        <div class="modal-topo">
+          <div>
+            <h2 id="titulo-form-agente">Novo agente</h2>
+            <p>Passa a ver e atender todas as ocorrências. Informe a senha por um canal seguro.</p>
+          </div>
+          <button type="button" class="menu-icone" aria-label="Fechar" data-fechar>
+            <svg class="ic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+          </button>
+        </div>
+
+          <form id="form-agente" class="grade">
+            <label class="larga">Nome <input name="nome" required minlength="2" maxlength="100" autocomplete="off"></label>
+            <label class="larga">E-mail <input name="email" type="email" required autocomplete="off"></label>
+            <label class="larga">Senha inicial (8+ caracteres, com letra e número)
+              <input name="senha" type="password" required minlength="8" autocomplete="new-password"></label>
+            <div class="acoes larga">
+              <button type="submit" id="btn-enviar-agente"><span>Cadastrar agente</span></button>
+              <button type="button" id="btn-cancelar-agente" class="secundario" data-fechar>Cancelar</button>
+            </div>
+          </form>
+          <p id="msg-novo-agente" role="alert" hidden></p>
       </div>
     </dialog>
 

@@ -144,8 +144,8 @@ export function barras(itens, { unidade = '', largura = 400 } = {}) {
 
 // ---------------------------------------------------------------- barras empilhadas (por status)
 // itens: [{ rotulo, partes: [{ rotulo, valor, classe }] }]
-export function barrasEmpilhadas(itens) {
-  const linhaA = 36, mL = 118, mR = 30, L = 440;
+export function barrasEmpilhadas(itens, { largura = 440 } = {}) {
+  const linhaA = 26, mL = 118, mR = 30, L = largura;
   const totais = itens.map((i) => i.partes.reduce((s, p) => s + p.valor, 0));
   const maximo = Math.max(1, ...totais);
   const A = Math.max(linhaA, itens.length * linhaA);
@@ -155,27 +155,27 @@ export function barrasEmpilhadas(itens) {
     const y = i * linhaA;
     const util = L - mL - mR;
     s.append(texto(it.rotulo.length > 18 ? `${it.rotulo.slice(0, 17)}…` : it.rotulo,
-      { class: 'barra-rotulo', x: mL - 10, y: y + 23, 'text-anchor': 'end' }));
+      { class: 'barra-rotulo', x: mL - 10, y: y + 17, 'text-anchor': 'end' }));
     let x = mL;
     for (const p of it.partes) {
       if (!p.valor) continue;
       const w = (util * p.valor) / maximo;
-      const r = svg('rect', { class: `segmento ${p.classe}`, x, y: y + 8, width: Math.max(w - 1.5, 2), height: 18, rx: 3 });
+      const r = svg('rect', { class: `segmento ${p.classe}`, x, y: y + 9, width: Math.max(w - 1.5, 2), height: 8, rx: 2 });
       const t = svg('title');
       t.textContent = `${it.rotulo}: ${p.valor} ${p.rotulo}`;
       r.append(t);
       s.append(r);
       x += w;
     }
-    s.append(texto(String(totais[i]), { class: 'barra-valor', x: x + 8, y: y + 23 }));
+    s.append(texto(String(totais[i]), { class: 'barra-valor', x: x + 8, y: y + 17 }));
   });
   return s;
 }
 
 // ---------------------------------------------------------------- prazo x tempo medio
 // itens: [{ rotulo, valor (dias ou null), meta (prazo em dias) }]
-export function metas(itens) {
-  const linhaA = 40, mL = 118, mR = 62, L = 440;
+export function metas(itens, { largura = 440 } = {}) {
+  const linhaA = 28, mL = 118, mR = 62, L = largura;
   const maximo = escalaMaxima(Math.max(1, ...itens.flatMap((i) => [i.valor ?? 0, i.meta])));
   const A = Math.max(linhaA, itens.length * linhaA);
   const util = L - mL - mR;
@@ -186,19 +186,19 @@ export function metas(itens) {
     const y = i * linhaA;
     const xm = mL + (util * it.meta) / maximo;
     s.append(texto(it.rotulo.length > 18 ? `${it.rotulo.slice(0, 17)}…` : it.rotulo,
-      { class: 'barra-rotulo', x: mL - 10, y: y + 24, 'text-anchor': 'end' }));
-    s.append(svg('rect', { class: 'barra-fundo', x: mL, y: y + 10, width: util, height: 16, rx: 8 }));
+      { class: 'barra-rotulo', x: mL - 10, y: y + 18, 'text-anchor': 'end' }));
+    s.append(svg('rect', { class: 'barra-fundo', x: mL, y: y + 10, width: util, height: 8, rx: 4 }));
     if (it.valor !== null && it.valor > 0) {
       const estourou = it.valor > it.meta;
       s.append(svg('rect', {
         class: `barra ${estourou ? 'rejeitada' : 'resolvida'}`, x: mL, y: y + 10,
-        width: Math.max((util * it.valor) / maximo, 8), height: 16, rx: 8,
+        width: Math.max((util * it.valor) / maximo, 8), height: 8, rx: 4,
       }));
     }
     // marca do prazo
-    s.append(svg('line', { class: 'meta-marca', x1: xm, x2: xm, y1: y + 5, y2: y + 31 }));
+    s.append(svg('line', { class: 'meta-marca', x1: xm, x2: xm, y1: y + 6, y2: y + 22 }));
     s.append(texto(it.valor === null ? 'sem resolvidas' : `${String(it.valor).replace('.', ',')} d`,
-      { class: 'barra-valor', x: L - mR + 8, y: y + 24 }));
+      { class: 'barra-valor', x: L - mR + 8, y: y + 18 }));
   });
   return s;
 }

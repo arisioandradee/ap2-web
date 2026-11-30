@@ -1,7 +1,8 @@
 // Gestao de categorias e prazos.
 import { api, mensagemDeErro } from '../api.js';
-import { el, mostrar, mensagem, montarLista } from '../ui.js';
+import { el, mensagem, montarLista } from '../ui.js';
 import { $, aviso } from './base.js';
+import { criarModal } from './modal.js';
 
 // ---------- gestao de categorias (agente) ----------
 // O servidor valida (nome unico, prazo de 1 a 365) e bloqueia a exclusao de categoria
@@ -11,18 +12,27 @@ let editandoCategoriaId = null;
 function modoEdicaoCategoria(ativo) {
   $('titulo-form-categoria').textContent = ativo ? 'Editar categoria' : 'Nova categoria';
   $('btn-enviar-categoria').querySelector('span').textContent = ativo ? 'Salvar alterações' : 'Criar categoria';
-  mostrar($('btn-cancelar-categoria'), ativo);
   if (!ativo) editandoCategoriaId = null;
 }
 
-export function cancelarEdicaoCategoria() {
+function limparFormularioDeCategoria() {
   $('form-categoria').reset();
   modoEdicaoCategoria(false);
-}
-$('btn-cancelar-categoria').addEventListener('click', () => {
-  cancelarEdicaoCategoria();
   mensagem($('msg-categoria'), '');
+}
+
+const modal = criarModal($('modal-categoria'), limparFormularioDeCategoria);
+
+$('btn-nova-categoria').addEventListener('click', () => {
+  limparFormularioDeCategoria();
+  modal.abrir($('form-categoria').elements.nome);
 });
+
+// Ao entrar, sair ou abrir a secao: fecha o cartao e apaga avisos antigos.
+export function reiniciarCategorias() {
+  modal.fechar();
+  mensagem($('msg-lista-categorias'), '');
+}
 
 export function carregarListaCategorias() {
   return montarLista($('lista-categorias'), {
@@ -33,31 +43,29 @@ export function carregarListaCategorias() {
         el('strong', {}, c.nome),
         el('div', { class: 'pequeno' }, `Prazo de atendimento: ${c.prazo_dias} dias`)),
       el('div', { class: 'acoes' },
-        el('button', { type: 'button', class: 'secundario pequeno-btn', onclick: () => editarCategoria(c) }, 'Editar'),
-        el('button', { type: 'button', class: 'perigo pequeno-btn', onclick: () => excluirCategoria(c) }, 'Excluir'))),
+        el('button', { type: 'button', class: 'secundario', onclick: () => editarCategoria(c) }, 'Editar'),
+        el('button', { type: 'button', class: 'perigo', onclick: () => excluirCategoria(c) }, 'Excluir'))),
   });
 }
 
 function editarCategoria(c) {
+  limparFormularioDeCategoria();
   const f = $('form-categoria').elements;
   editandoCategoriaId = c.id;
   f.nome.value = c.nome;
   f.prazoDias.value = c.prazo_dias;
   modoEdicaoCategoria(true);
-  mensagem($('msg-categoria'), '');
-  $('form-categoria').scrollIntoView({ behavior: 'smooth', block: 'center' });
-  f.nome.focus();
+  modal.abrir(f.nome);
 }
 
 async function excluirCategoria(c) {
   if (!confirm(`Excluir a categoria "${c.nome}"?`)) return;
   try {
     await api(`/categorias/${c.id}`, { metodo: 'DELETE' });
-    if (editandoCategoriaId === c.id) cancelarEdicaoCategoria();
-    aviso('msg-categoria', 'Categoria excluída.', true);
+    aviso('msg-lista-categorias', 'Categoria excluída.', true);
     await carregarListaCategorias();
   } catch (e) {
-    aviso('msg-categoria', mensagemDeErro(e)); // 409: categoria com ocorrencias
+    aviso('msg-lista-categorias', mensagemDeErro(e)); // 409: categoria com ocorrencias
   }
 }
 
@@ -73,8 +81,8 @@ $('form-categoria').addEventListener('submit', async (ev) => {
       metodo: editando ? 'PUT' : 'POST',
       corpo: { nome: f.get('nome'), prazoDias: Number(f.get('prazoDias')) },
     });
-    cancelarEdicaoCategoria();
-    aviso('msg-categoria', editando ? 'Categoria atualizada.' : 'Categoria criada.', true);
+    modal.fechar();
+    aviso('msg-lista-categorias', editando ? 'Categoria atualizada.' : 'Categoria criada.', true);
     await carregarListaCategorias();
   } catch (e) {
     aviso('msg-categoria', mensagemDeErro(e)); // 400 campos, 409 nome repetido

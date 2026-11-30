@@ -5,12 +5,6 @@
   display: flex; align-items: center; gap: 12px; padding: 13px 16px; border: 1px solid var(--cor-borda);
   border-radius: var(--raio); background: var(--cor-superficie); box-shadow: var(--sombra);
 }
-.kpi-icone { display: grid; place-items: center; flex: none; width: 22px; height: 22px; color: var(--cor-primaria); }
-.kpi-icone .ic { width: 18px; height: 18px; stroke-width: 1.6; }
-.kpi.aberta .kpi-icone { color: var(--st-aberta); }
-.kpi.em_analise .kpi-icone { color: var(--st-analise); }
-.kpi.resolvida .kpi-icone { color: var(--st-resolvida); }
-.kpi.atraso .kpi-icone { color: var(--st-rejeitada); }
 .kpi-numero { display: block; font-size: 1.3rem; font-weight: 500; line-height: 1.15; letter-spacing: -.01em; }
 .kpi-rotulo { display: block; font-size: .76rem; color: var(--cor-suave); }
 
@@ -26,7 +20,7 @@
 .rosca-bloco { flex: 1; }
 .rosca-bloco .grafico { width: 170px; height: 170px; flex: none; }
 
-.legenda { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: .8rem; color: #51655f; }
+.legenda { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: .8rem; color: #52525b; }
 .legenda li { display: flex; align-items: center; gap: 8px; }
 .legenda-cor { width: 8px; height: 8px; border-radius: 50%; background: var(--cor-borda-forte); }
 .legenda.horizontal { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 8px; }
@@ -45,26 +39,30 @@
 .legenda-cor.criadas, .legenda-cor.resolvidas { background: var(--cor-serie); }
 
 /* rosca */
-.rosca-fundo { fill: none; stroke: #edf2f0; stroke-width: 13; }
+.rosca-fundo { fill: none; stroke: #ececee; stroke-width: 13; }
 .rosca-fatia { fill: none; stroke: var(--cor-serie); stroke-width: 13; stroke-linecap: butt; }
 .rosca-numero { font-size: 30px; font-weight: 400; fill: var(--cor-texto); }
 .rosca-legenda { font-size: 11px; fill: var(--cor-suave); }
 
 /* linhas */
-.grade-linha { stroke: #eef3f1; stroke-width: 1; }
+.grade-linha { stroke: #f1f1f3; stroke-width: 1; }
 .eixo { font-size: 10.5px; fill: var(--cor-suave); }
 .traco.criadas, .traco.resolvidas { fill: none; stroke: var(--cor-serie); stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
-.area.criadas { fill: var(--cor-serie); opacity: .07; stroke: none; }
+.area.criadas { fill: none; stroke: none; }
+.traco.resolvidas { stroke-dasharray: 5 4; } /* as duas linhas se distinguem tambem pelo tracado */
 .ponto { fill: #fff; stroke: var(--cor-serie); stroke-width: 1.4; }
 
 /* barras */
-.barra-rotulo { font-size: 11.5px; font-weight: 400; fill: #51655f; }
+.barra-rotulo { font-size: 11.5px; font-weight: 400; fill: #52525b; }
 .barra-valor { font-size: 11.5px; font-weight: 500; fill: var(--cor-suave); }
-.barra-fundo { fill: #edf2f0; }
-.barra { fill: var(--cor-primaria); }
+.barra-fundo { fill: #ececee; }
+.barra { fill: #52525b; }
 .barra.aberta, .barra.em_analise, .barra.resolvida, .barra.rejeitada { fill: var(--cor-serie); }
+/* prazo x tempo medio: acima do prazo e o destaque (escuro) */
+.metas .barra.resolvida, .legenda-cor.dentro { fill: #a1a1aa; background: #a1a1aa; }
+.metas .barra.rejeitada, .legenda-cor.acima { fill: #27272a; background: #27272a; }
 .segmento { fill: var(--cor-serie); }
-.meta-marca { stroke: var(--cor-texto); stroke-width: 2.5; stroke-dasharray: 3 2; }
+.meta-marca { stroke: var(--cor-texto); stroke-width: 1.5; stroke-dasharray: 3 2; }
 
 /* lista curta de atrasadas */
 .atrasadas { display: grid; gap: 0; margin-top: 6px; }
@@ -79,5 +77,5 @@
 @media (min-width: 1240px) { .kpis { grid-template-columns: repeat(6, 1fr); } }
 
 .grafico text { font-family: inherit; }
-.grafico-caixa .grafico { max-width: 720px; margin: 0 auto; }
+.grafico-caixa .grafico { max-width: 640px; }
 .grafico-caixa + .lista, .grafico-caixa .legenda { margin-top: 6px; }
