@@ -158,14 +158,33 @@ test('agente: sai, entra e abre cada secao do menu', async () => {
   }
 });
 
+test('agente: nova categoria e novo agente abrem em cartao e avisam na lista', async () => {
+  await clicar('#nav-agente [data-visao="categorias"]');
+  assert.ok(!$('modal-categoria').open);
+  await clicar('#btn-nova-categoria');
+  assert.strictEqual($('modal-categoria').open, true);
+  await enviar('form-categoria', { nome: 'Calçada quebrada', prazoDias: '10' });
+  assert.strictEqual($('modal-categoria').open, false);
+  assert.strictEqual($('msg-lista-categorias').textContent, 'Categoria criada.');
+  await clicar('#nav-agente [data-visao="agentes"]');
+  await clicar('#btn-novo-agente');
+  $('form-agente').elements.senha.value = 'Senha123';
+  await clicar('#btn-cancelar-agente');
+  assert.strictEqual($('modal-agente').open, false);
+  assert.strictEqual($('form-agente').elements.senha.value, ''); // a senha digitada nao fica na tela
+});
+
 test('agente: abre o painel de status; editar categoria preenche o formulario', async () => {
   await clicar('#nav-agente [data-visao="ocorrencias"]');
   botaoComTexto($('lista-ocorrencias'), 'Iniciar análise').click();
   assert.ok($('lista-ocorrencias').querySelector('.acao-status textarea'));
   await clicar('#nav-agente [data-visao="categorias"]');
   botaoComTexto($('lista-categorias'), 'Editar').click();
+  assert.strictEqual($('modal-categoria').open, true);
   assert.strictEqual($('titulo-form-categoria').textContent, 'Editar categoria');
+  assert.strictEqual($('form-categoria').elements.nome.value, 'Buraco na via');
   await clicar('#btn-cancelar-categoria');
+  assert.strictEqual($('modal-categoria').open, false);
   assert.strictEqual($('titulo-form-categoria').textContent, 'Nova categoria');
 });
 

@@ -36,7 +36,7 @@ As imagens usam os dados fictícios do `npm run seed:demo`.
 |---|---|
 | Todos | **entrar** e **criar conta**, em um cartão central sobre fundo verde, com olho para mostrar a senha, requisitos da senha marcados enquanto se digita, botão com "carregando" e avisos de erro do servidor; detalhe da ocorrência com prazo e linha do tempo do histórico |
 | Morador | **Minha visão geral** (só os números das próprias ocorrências), menu **Ocorrências** (histórico do que registrou, com editar e remover enquanto abertas, e o botão **Nova ocorrência**, que abre um cartão no meio da tela; o mesmo cartão serve para editar) |
-| Agente | **Visão geral** (indicadores e gráficos: rosca por status, por categoria e criadas × resolvidas por dia), menu **Ocorrências** (filtros e mudança de status com comentário), **Relatórios** (barras empilhadas por bairro e tempo médio contra o prazo), **Categorias** (criar, editar e excluir) e **Agentes** (cadastrar e listar) |
+| Agente | **Visão geral** (indicadores e gráficos: rosca por status, por categoria e criadas × resolvidas por dia), menu **Ocorrências** (filtros e mudança de status com comentário), **Relatórios** (barras empilhadas por bairro e tempo médio contra o prazo), **Categorias** e **Agentes** (a lista em destaque; o cadastro e a edição abrem em um cartão no meio da tela) |
 
 **Navegação da área logada:** **menu lateral** com a marca no topo, as opções de cada papel e o **avatar do usuário no rodapé** (com nome e e-mail; ao clicar aparece o **Sair**). No celular o menu vira uma **gaveta** aberta por um botão flutuante e fechada ao escolher uma opção, tocar no fundo ou apertar Esc.
 
@@ -150,9 +150,9 @@ dados/        SQL parametrizado + schema.sql
 middlewares/  autenticar (401), exigirPapel (403), tratarErros, seguranca
 publico/      front end em módulos (quatro estados de tela)
   js/app.js   ponto de entrada: só liga as telas
-  js/telas/   um módulo por tela: entrada, navegacao, visaoGeral, ocorrencias, detalhe, formulario, relatorios, categorias, agentes
+  js/telas/   um módulo por tela: entrada, navegacao, visaoGeral, ocorrencias, detalhe, formulario, relatorios, categorias, agentes (e modal, o cartão dos cadastros)
   js/         apoio: api, ui, graficos, icones, formatar, senha
-testes/       api.test.js: testes de integração da API (48); front/: testes do front com jsdom (58)
+testes/       api.test.js: testes de integração da API (48); front/: testes do front com jsdom (59)
 docs/         roteiro de curl da demonstração (exemplos-curl.md)
 ```
 
@@ -266,4 +266,4 @@ Projeto individual.
 
 | Pessoa | Áreas |
 |---|---|
-| **Arisio Soares Andrade Filho** | Todo o projeto: modelagem do banco (`schema.sql`) e dados de demonstração (`seed.js`); organização em camadas; autenticação com bcrypt e JWT, papéis (401/403) e erros centralizados; API de ocorrências (criar, listar, detalhe, histórico, editar, remover e mudar status em transação), de categorias e de relatórios com agregação; front end completo (login, formulário, painel do agente, detalhe com linha do tempo, relatórios, categorias, agentes, paginação, layout responsivo); limite de tentativas de login; 106 testes automatizados (API e front); documentação (README e roteiro de `curl`) |
+| **Arisio Soares Andrade Filho** | Todo o projeto: modelagem do banco (`schema.sql`) e dados de demonstração (`seed.js`); organização em camadas; autenticação com bcrypt e JWT, papéis (401/403) e erros centralizados; API de ocorrências (criar, listar, detalhe, histórico, editar, remover e mudar status em transação), de categorias e de relatórios com agregação; front end completo (login, formulário, painel do agente, detalhe com linha do tempo, relatórios, categorias, agentes, paginação, layout responsivo); limite de tentativas de login; 107 testes automatizados (API e front); documentação (README e roteiro de `curl`) |

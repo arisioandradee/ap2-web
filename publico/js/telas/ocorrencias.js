@@ -1,7 +1,6 @@
 // Lista de ocorrencias: paginacao, filtros e a mudanca de status pelo agente.
 import { api, sessao, mensagemDeErro } from '../api.js';
 import { el, mostrar, mensagem, montarLista } from '../ui.js';
-import { icone } from '../icones.js';
 import { ROTULO_STATUS, formatarData } from '../formatar.js';
 import { $, aviso } from './base.js';
 import { abrirDetalhe } from './detalhe.js';
@@ -14,7 +13,6 @@ const ACOES_AGENTE = {
   em_analise: [['resolvida', 'Resolver'], ['rejeitada', 'Rejeitar']],
 };
 const COMENTARIO_OBRIGATORIO = ['resolvida', 'rejeitada'];
-const ICONE_ACAO = { em_analise: 'iniciar', resolvida: 'ok', rejeitada: 'fechar' };
 
 // Editar e remover ficam no formulario.js; o app.js liga os dois (evita um modulo importar o outro em circulo).
 const acoesDoMorador = { editar: () => {}, remover: () => {} };
@@ -65,15 +63,15 @@ function desenharPaginacao(r) {
   }
   nav.replaceChildren(
     el('button', {
-      type: 'button', class: 'secundario pequeno-btn', disabled: r.pagina <= 1 ? '' : null,
+      type: 'button', class: 'secundario', disabled: r.pagina <= 1 ? '' : null,
       onclick: () => carregarOcorrencias({ pagina: r.pagina - 1 }),
-    }, icone('esquerda', 14), 'Anterior'),
+    }, 'Anterior'),
     el('span', { class: 'pequeno', 'aria-live': 'polite' },
       `Página ${r.pagina} de ${r.totalPaginas} · ${r.total} ocorrência(s)`),
     el('button', {
-      type: 'button', class: 'secundario pequeno-btn', disabled: r.pagina >= r.totalPaginas ? '' : null,
+      type: 'button', class: 'secundario', disabled: r.pagina >= r.totalPaginas ? '' : null,
       onclick: () => carregarOcorrencias({ pagina: r.pagina + 1 }),
-    }, 'Próxima', icone('direita', 14)));
+    }, 'Próxima'));
   mostrar(nav, true);
 }
 
@@ -90,8 +88,8 @@ function desenharOcorrencia(o, agente) {
   // (403 se nao for dele, 409 se ja nao estiver aberta); o botao so evita o clique inutil.
   if (!agente && o.status === 'aberta') {
     linha.append(el('div', { class: 'acoes' },
-      el('button', { type: 'button', class: 'secundario pequeno-btn', onclick: () => acoesDoMorador.editar(o) }, icone('editar', 14), 'Editar'),
-      el('button', { type: 'button', class: 'perigo pequeno-btn', onclick: () => acoesDoMorador.remover(o) }, icone('lixeira', 14), 'Remover')));
+      el('button', { type: 'button', class: 'secundario', onclick: () => acoesDoMorador.editar(o) }, 'Editar'),
+      el('button', { type: 'button', class: 'perigo', onclick: () => acoesDoMorador.remover(o) }, 'Remover')));
   }
 
   const acoes = agente ? ACOES_AGENTE[o.status] : null;
@@ -101,9 +99,9 @@ function desenharOcorrencia(o, agente) {
       ...acoes.map(([novoStatus, rotulo]) =>
         el('button', {
           type: 'button',
-          class: novoStatus === 'rejeitada' ? 'perigo pequeno-btn' : 'pequeno-btn',
+          class: novoStatus === 'rejeitada' ? 'perigo' : null,
           onclick: () => abrirPainelStatus(painel, o, novoStatus, rotulo),
-        }, icone(ICONE_ACAO[novoStatus], 14), rotulo))));
+        }, rotulo))));
     linha.append(painel);
   }
   return linha;
@@ -117,7 +115,7 @@ function abrirPainelStatus(painel, ocorrencia, novoStatus, rotulo) {
     placeholder: obrigatorio ? 'Explique a resposta ou o motivo (mínimo 5 caracteres)' : 'Comentário (opcional)',
   });
   const erro = el('p', { class: 'erro', role: 'alert', hidden: '' });
-  const confirmar = el('button', { type: 'button' }, icone('ok', 15), `Confirmar: ${rotulo.toLowerCase()}`);
+  const confirmar = el('button', { type: 'button' }, `Confirmar: ${rotulo.toLowerCase()}`);
   const cancelar = el('button', { type: 'button', class: 'secundario', onclick: () => {
     painel.hidden = true; painel.replaceChildren();
   } }, 'Cancelar');
